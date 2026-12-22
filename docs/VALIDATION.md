@@ -15,13 +15,13 @@ format, so no result here says anything about a real forensic artifact.
 
 CI covers levels 1 and 2. It never installs or runs Autopsy.
 
-## Results for v0.1.0, 21 December 2026
+## Results for v0.1.0, 21 and 22 December 2026
 
 | Check | Setup | Result |
 |---|---|---|
-| Unit, command-line and regression tests | Windows 11, Python 3.12 | 113 passed, 3 skipped |
-| Same tests | Kali Linux (WSL 2), Python 3.14 | 117 passed, 4 skipped |
-| Command-line and regression tests with the native engine | Windows and Linux | 19 passed on each |
+| Unit, command-line and regression tests | Windows 11, Python 3.12 | 116 passed, 3 skipped |
+| Same tests | Kali Linux (WSL 2), Python 3.14 | 120 passed, 4 skipped |
+| Command-line and regression tests with the native engine | Windows and Linux | 20 passed on each |
 | Plugin logic in Jython 2.7.4, compared with Python 3 | Windows | Passed |
 | Plugin against the classes of Autopsy 4.23.1, stopping the engine on cancel, timeout and oversized output | Windows | Passed |
 | Full ingest of logical files, twice | Autopsy 4.23.1, Windows, command line | Passed |
@@ -30,6 +30,9 @@ CI covers levels 1 and 2. It never installs or runs Autopsy.
 
 Skipped on Windows: two tests need the right to create symbolic links, one needs POSIX named pipes.
 Skipped on Linux: the four Jython and Autopsy tests, which were run on Windows.
+
+The two full ingests ran before one later change: the result check now also rejects a byte-exact
+value that comes without its raw bytes. The other checks were repeated after that change.
 
 The full ingest check confirms that:
 

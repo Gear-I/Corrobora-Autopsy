@@ -1,6 +1,8 @@
 """Byte-for-byte comparison with reviewed output. See tests/expected/README.md."""
 
 import hashlib
+import subprocess
+import sys
 
 import pytest
 from conftest import EXPECTED, FIXTURES
@@ -25,3 +27,10 @@ def test_fixtures_can_be_rebuilt():
 
     assert (FIXTURES / "sample.crbdemo").read_bytes() == demo_builder.sample()
     assert (FIXTURES / "damaged.crbdemo").read_bytes() == demo_builder.damaged_sample()
+
+
+def test_builder_creates_a_new_folder(tmp_path):
+    folder = tmp_path / "new folder" / "demo"
+    subprocess.run([sys.executable, FIXTURES / "demo_builder.py", folder], check=True)
+    assert (folder / "sample.crbdemo").read_bytes() == (FIXTURES / "sample.crbdemo").read_bytes()
+    assert (folder / "damaged.crbdemo").read_bytes() == (FIXTURES / "damaged.crbdemo").read_bytes()

@@ -230,8 +230,10 @@ def _field_errors(field, size, where, errors):
         errors.append("%s: timestamps belong in the timestamp object" % where)
     raw = field["raw_hex"]
     position = field["provenance"]
-    if raw is not None and position["availability"] == "byte_exact":
-        if len(raw) != 2 * position["byte_length"]:
+    if position["availability"] == "byte_exact" and position["byte_length"] is not None:
+        if raw is None:
+            errors.append("%s: byte_exact provenance without the raw bytes" % where)
+        elif len(raw) != 2 * position["byte_length"]:
             errors.append("%s: raw bytes and byte length differ" % where)
 
 

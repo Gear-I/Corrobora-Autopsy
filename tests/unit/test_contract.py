@@ -103,6 +103,8 @@ def test_brackets_inside_strings_do_not_count_as_nesting():
         (("records", 0, "provenance", "byte_offset"), None),
         (("records", 0, "provenance", "availability"), "record_level"),
         (("records", 0, "fields", 0, "raw_hex"), "00"),
+        (("records", 0, "fields", 0, "raw_hex"), None),
+        (("records", 0, "fields", 0, "provenance", "byte_length"), None),
         (("records", 0, "fields", 0, "parsed_value"), "text"),
         (("records", 0, "fields", 2, "timestamp"), None),
         (("records", 0, "record_index"), 5),

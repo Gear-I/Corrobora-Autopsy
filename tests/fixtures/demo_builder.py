@@ -74,5 +74,6 @@ def damaged_sample() -> bytes:
 
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
+    folder.mkdir(parents=True, exist_ok=True)
     (folder / "sample.crbdemo").write_bytes(sample())
     (folder / "damaged.crbdemo").write_bytes(damaged_sample())

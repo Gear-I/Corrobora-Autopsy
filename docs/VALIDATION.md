@@ -19,8 +19,8 @@ CI covers levels 1 and 2. It never installs or runs Autopsy.
 
 | Check | Setup | Result |
 |---|---|---|
-| Unit, command-line and regression tests | Windows 11, Python 3.12 | 116 passed, 3 skipped |
-| Same tests | Kali Linux (WSL 2), Python 3.14 | 120 passed, 4 skipped |
+| 119 tests: all except the five Jython and Autopsy tests | Windows 11, Python 3.12 | 116 passed, 3 skipped |
+| All 124 tests | Kali Linux (WSL 2), Python 3.14 | 120 passed, 4 skipped |
 | Command-line and regression tests with the native engine | Windows and Linux | 20 passed on each |
 | Plugin logic in Jython 2.7.4, compared with Python 3 | Windows | Passed |
 | Plugin against the classes of Autopsy 4.23.1, stopping the engine on cancel, timeout and oversized output | Windows | Passed |
@@ -30,8 +30,12 @@ CI covers levels 1 and 2. It never installs or runs Autopsy.
 | CI workflow | GitHub Actions, Windows and Ubuntu | Passed |
 | Release workflow | GitHub Actions | **Never run** |
 
+The suite has 124 tests. On Windows the five Jython and Autopsy tests were run separately, and all
+passed; they are the two rows about Jython and the Autopsy classes. Four of the five are skipped when
+Jython or Autopsy is not set up, so a plain run on Windows gives 117 passed and 7 skipped.
+
 Skipped on Windows: two tests need the right to create symbolic links, one needs POSIX named pipes.
-Skipped on Linux: the four Jython and Autopsy tests, which were run on Windows.
+Skipped on Linux: those four Jython and Autopsy tests.
 
 All results are for the code of commit `cbf6465`.
 

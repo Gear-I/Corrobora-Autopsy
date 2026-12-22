@@ -1,0 +1,110 @@
+name: CI
+
+# None of these jobs installs or runs Autopsy. See docs/VALIDATION.md.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install --upgrade pip # an old pip fails the audit below
+      - run: python -m pip install -e ".[dev,build]"
+      - run: ruff check .
+      - run: ruff format --check .
+      - name: Known vulnerabilities in development dependencies
+        run: pip-audit --skip-editable
+
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+        python: ["3.11", "3.12", "3.14"]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m pip install -e ".[dev]"
+      - run: python -m pytest
+
+  jython:
+    name: Plugin logic under Jython 2.7
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      JYTHON_SHA256: 1fba1769effcc8b19f5e10436bc8274a158ce988559f257927c24c73bb137f3c
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Get the Jython version that Autopsy 4.23.1 ships
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/jython.jar" https://repo1.maven.org/maven2/org/python/jython-standalone/2.7.4/jython-standalone-2.7.4.jar
+          echo "$JYTHON_SHA256  $RUNNER_TEMP/jython.jar" | sha256sum --check
+      - run: python -m pip install -e ".[dev]"
+      - run: CORROBORA_JYTHON_JAR="$RUNNER_TEMP/jython.jar" python -m pytest -m jython
+
+  package:
+    needs: [lint, test, jython]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            executable: dist/engine/corrobora-engine/corrobora-engine.exe
+          - os: ubuntu-22.04 # older glibc, so the result runs on more systems
+            executable: dist/engine/corrobora-engine/corrobora-engine
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -e ".[dev,build]"
+      - run: python scripts/build_engine.py
+      - name: Test the native executable
+        run: python -m pytest tests/regression tests/integration/test_cli.py
+        env:
+          CORROBORA_ENGINE_EXE: ${{ github.workspace }}/${{ matrix.executable }}
+      - run: python scripts/package_plugin.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-${{ runner.os }}
+          path: |
+            dist/*.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 7

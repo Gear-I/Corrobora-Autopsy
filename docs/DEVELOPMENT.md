@@ -1,0 +1,53 @@
+# Development
+
+Python 3.11 or later. Use a virtual environment.
+
+```
+python -m pip install -e ".[dev,build]"
+python -m pytest
+ruff check .
+```
+
+## Optional tests
+
+They are skipped, and listed as skipped, unless these variables are set:
+
+| Variable | Enables |
+|---|---|
+| `CORROBORA_JYTHON_JAR` | Plugin logic under real Jython 2.7. Needs Java |
+| `CORROBORA_AUTOPSY_HOME` | The above, plus the plugin against an installed Autopsy's classes |
+| `CORROBORA_ENGINE_EXE` | Runs the command-line tests with a native engine instead of the source |
+
+## Build and package
+
+```
+scripts\build_windows.ps1        # Windows
+scripts/build_linux.sh           # Linux
+```
+
+The result is in `dist/`: the plugin folder, a ZIP and `SHA256SUMS.txt`. PyInstaller cannot
+cross-compile, so build each platform on that platform. A Linux build needs a system at least as
+new as the one it was built on.
+
+`plugins/CorroboraArtifactAnalyzer` is not installable by itself. Packaging adds the engine, the
+schema and the validator.
+
+## Engine commands
+
+```
+corrobora-engine --version
+corrobora-engine list-parsers
+corrobora-engine inspect <file>
+corrobora-engine analyze --parser synthetic-demo --input <file>
+corrobora-engine analyze --request <request.json>
+corrobora-engine validate <result.json>
+```
+
+## Adding a parser
+
+1. Get the artifact approved and write down where its structure is documented.
+2. Subclass `ArtifactParser` and add it to `PARSERS`.
+3. Give every value provenance. Report every problem as an issue.
+4. Write a fixture builder that does not share code with the parser.
+5. Test truncation, damage, limits and provenance against the source bytes.
+6. The plugin currently handles one parser and one file pattern. Extend `corrobora_bridge.py`.

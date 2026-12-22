@@ -1,0 +1,77 @@
+[build-system]
+requires = ["setuptools>=77.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "corrobora-engine"
+version = "0.1.0"
+description = "Forensic processing engine for the Corrobora Artifact Analyzer Autopsy plugin (Pre-Alpha)."
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Dielle De Noon" }]
+classifiers = [
+    "Development Status :: 2 - Pre-Alpha",
+    "Intended Audience :: Information Technology",
+    "Operating System :: Microsoft :: Windows",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+# The engine uses only the standard library at run time.
+dependencies = []
+
+[project.optional-dependencies]
+dev = [
+    "jsonschema>=4.21",
+    "pip-audit>=2.7",
+    "pytest>=8.0",
+    "ruff>=0.6",
+]
+build = ["pyinstaller>=6.10"]
+
+[project.scripts]
+corrobora-engine = "corrobora_engine.cli:main"
+
+[project.urls]
+Homepage = "https://www.corroboratechnologies.com/"
+Repository = "https://github.com/Gear-I/Corrobora-Autopsy"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+corrobora_engine = ["schemas/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+markers = [
+    "jython: runs plugin code under a real Jython 2.7 interpreter (needs CORROBORA_JYTHON_JAR and Java)",
+    "autopsy: checks plugin code against the jars of an installed Autopsy (needs CORROBORA_AUTOPSY_HOME)",
+    "native: runs the packaged native executable (needs CORROBORA_ENGINE_EXE)",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.format]
+# Python 2.7 files: the formatter assumes Python 3.
+exclude = [
+    "plugins/**",
+    "src/corrobora_engine/schemas/corrobora_schema_validator.py",
+    "tests/integration/jython_*.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "PTH", "RUF"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "S603", "S607"]
+"scripts/**" = ["S603", "S607"]
+# These files must stay valid Python 2.7 (Jython) as well as Python 3.
+"plugins/**" = ["UP", "PTH", "I", "RUF", "B904", "F821"]
+"tests/integration/jython_*.py" = ["UP", "I", "F821", "S101", "PTH", "B904"]
+"src/corrobora_engine/schemas/corrobora_schema_validator.py" = ["UP", "B904", "RUF", "F821"]

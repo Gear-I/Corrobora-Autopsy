@@ -1,0 +1,91 @@
+"""Run under Jython 2.7 with an installed Autopsy's jars by test_jython.py.
+
+Loads the real plugin the way Autopsy does and exercises process control. It
+does not open a case and does not run an ingest.
+"""
+import os
+import sys
+import tempfile
+import time
+
+plugin, python = sys.argv[1:3]
+sys.path.append(plugin)
+import CorroboraArtifactAnalyzer as module  # noqa: E402
+
+reload(module)
+from java.io import File  # noqa: E402
+from java.io import IOException  # noqa: E402
+from java.lang import ProcessBuilder  # noqa: E402
+from org.sleuthkit.autopsy.casemodule import Case  # noqa: E402
+from org.sleuthkit.autopsy.casemodule.services import FileManager  # noqa: E402
+from org.sleuthkit.autopsy.ingest import DataSourceIngestModule  # noqa: E402
+from org.sleuthkit.autopsy.ingest import DataSourceIngestModuleProgress  # noqa: E402
+from org.sleuthkit.autopsy.ingest import IngestJobContext  # noqa: E402
+from org.sleuthkit.autopsy.ingest import IngestModuleFactory  # noqa: E402
+from org.sleuthkit.datamodel import AbstractFile  # noqa: E402
+from org.sleuthkit.datamodel import Blackboard  # noqa: E402
+from org.sleuthkit.datamodel import BlackboardArtifact  # noqa: E402
+
+factory = module.CorroboraArtifactAnalyzerFactory()
+assert isinstance(factory, IngestModuleFactory)
+assert factory.getModuleDisplayName() == "Corrobora Artifact Analyzer"
+assert factory.getModuleVersionNumber() == "0.1.0"
+assert factory.isDataSourceIngestModuleFactory() and not factory.isFileIngestModuleFactory()
+instance = factory.createDataSourceIngestModule(None)
+assert isinstance(instance, DataSourceIngestModule)
+
+used = {
+    Case: ["getCurrentCaseThrows", "getSleuthkitCase", "getServices", "getTempDirectory"],
+    FileManager: ["findFiles"],
+    IngestJobContext: ["dataSourceIngestIsCancelled", "getJobId"],
+    DataSourceIngestModuleProgress: ["switchToDeterminate", "switchToIndeterminate", "progress"],
+    AbstractFile: ["isFile", "getName", "getId", "getSize", "getUniquePath", "getSha256Hash",
+                   "isMetaFlagSet", "newDataArtifact", "getArtifacts"],
+    Blackboard: ["getOrAddArtifactType", "getOrAddAttributeType", "getAttributeType",
+                 "postArtifacts"],
+    BlackboardArtifact: ["getAttribute"],
+}
+for java_class, names in used.items():
+    available = set([method.getName() for method in java_class.getMethods()])
+    missing = [name for name in names if name not in available]
+    assert not missing, "%s lacks %s" % (java_class, missing)
+
+
+class Context(object):
+    def __init__(self, cancel_after):
+        self.moment = time.time() + cancel_after
+
+    def dataSourceIngestIsCancelled(self):
+        return time.time() > self.moment
+
+
+def stop(code, context, timeout, limit):
+    """Run a process in a working folder, then clean up as the plugin does."""
+    base = tempfile.mkdtemp()
+    work = tempfile.mkdtemp(prefix=module.bridge.WORK_PREFIX, dir=base)
+    output = File(work, module.bridge.RESULT_NAME)
+    builder = ProcessBuilder([python, "-u", "-c", code])
+    builder.redirectOutput(output)
+    terminator = module.EngineTerminator(context, timeout, [output], limit)
+    started = time.time()
+    try:
+        module.run_process(builder, terminator)
+    except IOException as error:
+        # ExecUtil could not stop it, which it can do only inside a full
+        # Autopsy. The plugin's own fallback must still have stopped it.
+        assert "InaccessibleObjectException" in str(error.getCause()), error
+        print("fallback-used")
+    finally:
+        module.bridge.clean_work_dir(base, work)
+        os.rmdir(base)
+    assert time.time() - started < 15
+    return terminator.reason
+
+
+sleep = "import time; time.sleep(60)"
+flood = "import time\nwhile True: print('x' * 10000); time.sleep(0.01)"
+assert stop(sleep, Context(2), 60, 1000) == "cancelled"
+assert stop(sleep, Context(60), 2, 1000) == "engine_timeout"
+assert stop(flood, Context(60), 60, 50000) == "engine_output_too_large"
+assert stop("pass", Context(60), 60, 1000) is None
+print("autopsy-check-ok")

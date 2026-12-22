@@ -221,3 +221,14 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Corrobora for Autopsy
+# Autopsy cases must never be committed: they can contain evidence.
+/Corrobora-Plugin-Tests/
+*.aut
+autopsy.db
+# Written by Jython next to the plugin sources
+*$py.class
+# Added by scripts/package_plugin.py
+/plugins/*/bin/*
+!/plugins/*/bin/README.md

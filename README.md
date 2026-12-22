@@ -36,8 +36,9 @@ See [installation](docs/INSTALLATION.md). There is no download yet; the package 
 
 ## Validation status
 
-Tested with synthetic data only. **Never run on real evidence.** [Validation](docs/VALIDATION.md)
-lists what was tested, how, and what is still open. Passing tests are not forensic validation.
+Tested with synthetic data. Run once on a real disk image, which held no file the plugin reads, so
+**it has never parsed real evidence.** [Validation](docs/VALIDATION.md) lists what was tested, how, and
+what is still open. Passing tests are not forensic validation.
 
 ## Documentation
 

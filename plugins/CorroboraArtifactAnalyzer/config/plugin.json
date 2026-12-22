@@ -1,0 +1,8 @@
+{
+  "engine_timeout_seconds": 300,
+  "max_files_per_data_source": 1000,
+  "max_input_bytes": 268435456,
+  "max_records": 5000,
+  "max_record_bytes": 4096,
+  "max_result_bytes": 67108864
+}

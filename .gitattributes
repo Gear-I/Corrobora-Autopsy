@@ -1,0 +1,4 @@
+# Fixtures and expected output are compared byte for byte.
+*.crbdemo binary
+tests/expected/*.json -text
+*.sh text eol=lf

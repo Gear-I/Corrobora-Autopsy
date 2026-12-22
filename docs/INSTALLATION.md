@@ -49,6 +49,6 @@ new version if you are updating. Results already in a case stay there.
 | The processing engine for ... is not installed | You have the source folder or the package for another system. Install the right package |
 | The engine's files differ from its manifest | The extraction was incomplete, or security software removed a file. Extract the ZIP again |
 | The engine file is not marked executable | Linux: `chmod +x bin/linux-x64/corrobora-engine` |
-| The module is not listed | Check the folder layout in step 3, restart Autopsy, and look in **Help → Open Log Folder** |
+| The module is not listed | `python_modules` needs the whole `CorroboraArtifactAnalyzer` folder, not only the `.py` file. Check step 3, restart Autopsy, and look in **Help → Open Log Folder** |
 
 The engine is not code-signed, so Windows or security software may warn about it.

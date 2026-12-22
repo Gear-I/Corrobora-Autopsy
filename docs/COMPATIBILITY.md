@@ -1,13 +1,13 @@
 # Compatibility
 
-"Tested" means it was run, with synthetic data only. Everything else is **untested**, which does not
-mean that it fails.
+"Tested" means it was run on synthetic files with the expected results. Everything else is
+**untested**, which does not mean that it fails.
 
 ## Autopsy
 
 | Autopsy | System | Status |
 |---|---|---|
-| 4.23.1 | Windows 11 x64 | Tested in command-line mode. **The Autopsy window is untested** |
+| 4.23.1 | Windows 11 x64 | Tested in command-line mode. In the Autopsy window, run once with no file to read |
 | 4.23.1 | Linux x64 | Untested |
 | Other releases | Any | Untested |
 | Any | macOS | No engine is built. The module refuses to start |
@@ -34,9 +34,9 @@ tried with this plugin:
 |---|---|
 | Logical files | Tested |
 | Raw image (`.dd`) with an ext4 file system | Tested |
-| E01 | Untested |
+| E01 | Opened, and the module finished. **No file has been read from one yet** |
 | VHD, VHDX, VMDK | Untested |
-| NTFS, FAT, exFAT, APFS and other file systems | Untested |
+| NTFS, FAT, exFAT, APFS and other file systems | Untested. The E01 held NTFS and FAT32, but no file the plugin reads |
 | Local disks | Untested |
 
 How each check was done: `docs/VALIDATION.md` in the repository.

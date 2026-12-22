@@ -1,7 +1,7 @@
 # Validation
 
-**Status: tested with synthetic data. Never run on real evidence.** The parser reads an invented
-format, so no result here says anything about a real forensic artifact.
+**Status: tested with synthetic data. Run once on a real disk image, where it had no file to read.**
+The parser reads an invented format, so no result here says anything about a real forensic artifact.
 
 ## What each level shows
 
@@ -9,9 +9,9 @@ format, so no result here says anything about a real forensic artifact.
 |---|---|---|
 | 1. Code review, linting | Code quality | Yes, by the developer. No independent review |
 | 2. Automated tests on synthetic data | The logic works on known input | Yes |
-| 3. Plugin run in an installed Autopsy, synthetic data | The integration works in that setup | Command-line mode only |
-| 4. Manual checks in the Autopsy window | Selection, progress, cancellation, display | **No** |
-| 5. Run on real data by an examiner | Behaviour on real evidence | **No** |
+| 3. Plugin run in an installed Autopsy, synthetic data | The integration works in that setup | Yes, in command-line mode |
+| 4. Manual checks in the Autopsy window | Selection, progress, cancellation, display | **Started.** See [below](#manual-checks-still-to-do) |
+| 5. Run on real data by an examiner | Behaviour on real evidence | **Only that it starts and finishes.** It has parsed no real data |
 
 CI covers levels 1 and 2. It never installs or runs Autopsy.
 
@@ -26,13 +26,14 @@ CI covers levels 1 and 2. It never installs or runs Autopsy.
 | Plugin against the classes of Autopsy 4.23.1, stopping the engine on cancel, timeout and oversized output | Windows | Passed |
 | Full ingest of logical files, twice | Autopsy 4.23.1, Windows, command line | Passed |
 | Full ingest of a raw ext4 image, twice | Autopsy 4.23.1, Windows, command line | Passed |
-| CI workflows | GitHub Actions | **Never run** |
+| One ingest of a real E01 image | Autopsy 4.23.1, Windows, Autopsy window | Finished. No file to read, see below |
+| CI workflow | GitHub Actions, Windows and Ubuntu | Passed |
+| Release workflow | GitHub Actions | **Never run** |
 
 Skipped on Windows: two tests need the right to create symbolic links, one needs POSIX named pipes.
 Skipped on Linux: the four Jython and Autopsy tests, which were run on Windows.
 
-The two full ingests ran before one later change: the result check now also rejects a byte-exact
-value that comes without its raw bytes. The other checks were repeated after that change.
+All results are for the code of commit `cbf6465`.
 
 The full ingest check confirms that:
 
@@ -41,6 +42,26 @@ The full ingest check confirms that:
 - a second ingest adds nothing;
 - the data source has the same SHA-256 before and after;
 - no temporary evidence copies are left.
+
+### The run on a real image
+
+On 22 December 2026 the developer ran the packaged plugin once, in the Autopsy window, on a 2 TB
+Windows disk image: an E01 in 19 segments on a network share. The image was made for testing, from a
+running computer and without write blocking.
+
+| | |
+|---|---|
+| Before | MD5 and SHA-1 of the whole disk equal the acquisition log and the values stored in the image |
+| Plugin summary | 0 files examined, 0 records, 0 processing issues, 0 files not processed |
+| After | SHA-256, size and date of all 19 segments unchanged |
+
+This shows that the plugin loads in the Autopsy window, finishes on a disk of that size, and added
+nothing false. It does not show more than that:
+
+- The plugin found no `.crbdemo` file, so the engine had nothing to parse. Reading a file from
+  an E01, or from NTFS, is still untested.
+- Autopsy reported non-critical errors while adding the image. They were not examined, so its list of
+  files may be incomplete.
 
 ## Repeat the full ingest check
 
@@ -66,6 +87,9 @@ It uses its own Autopsy profile and case. Autopsy's search server still writes i
 
 Use a new test case and synthetic data only. Record the Autopsy version, the system, the package's
 SHA-256 and the result of each step.
+
+The run on a real image showed that the module can be installed, selected and run in the window, and
+that it posts a summary. No step below has been completed as written.
 
 | # | Do this | Expect |
 |---|---|---|

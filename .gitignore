@@ -225,6 +225,7 @@ __marimo__/
 # Corrobora for Autopsy
 # Autopsy cases must never be committed: they can contain evidence.
 /Corrobora-Plugin-Tests/
+/Corrobora_Test/
 *.aut
 autopsy.db
 # Written by Jython next to the plugin sources

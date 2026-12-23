@@ -43,6 +43,7 @@ from corrobora_engine.parsers.base import ArtifactParser
 from corrobora_engine.provenance import SourceFile
 from corrobora_engine.utilities.errors import EngineError, ExitCode
 from corrobora_engine.utilities.limits import Limits
+from corrobora_engine.utilities.options import Options
 from corrobora_engine.utilities.timestamps import filetime_to_timestamp
 
 _FILE_MAGIC = b"CRBDEMO1"
@@ -84,7 +85,7 @@ class SyntheticDemoParser(ArtifactParser):
     def matches(self, source: SourceFile) -> bool:
         return source.read_at(0, len(_FILE_MAGIC)) == _FILE_MAGIC
 
-    def parse(self, source: SourceFile, limits: Limits) -> ParseOutcome:
+    def parse(self, source: SourceFile, limits: Limits, options: Options) -> ParseOutcome:
         header = source.read_at(0, _FILE_HEADER.size)
         if len(header) < _FILE_HEADER.size or not header.startswith(_FILE_MAGIC):
             raise EngineError(

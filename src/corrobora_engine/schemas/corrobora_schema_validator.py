@@ -202,6 +202,14 @@ def result_rule_errors(document):
     size = source["size_bytes"] if source is not None else None
     if document["statistics"]["records_returned"] != len(records):
         errors.append("the record count does not agree with the records")
+    examined = document["statistics"]["records_examined"]
+    results = document["statistics"]["records_by_result"]
+    if (examined is None) != (results is None):
+        errors.append("examined records and their results must be given together")
+    elif results is not None and sum([item["count"] for item in results]) != examined:
+        errors.append("the results do not account for every examined record")
+    if document["bursts"] is not None:
+        _burst_errors(document["bursts"], results, errors)
     for position, record in enumerate(records):
         where = "records[%d]" % position
         if record["record_index"] != position:
@@ -216,6 +224,21 @@ def result_rule_errors(document):
             issue["byte_offset"], issue["byte_length"], size, "issues[%d]" % number, errors
         )
     return errors[:_MAX_ERRORS]
+
+
+def _burst_errors(bursts, results, errors):
+    counts = dict((item["result"], item["count"]) for item in results or [])
+    listed = counts.get("reported", 0)
+    differ = listed + counts.get("over_limit", 0) + counts.get("outside_time_range", 0)
+    entries = bursts["entries"]
+    if sum([item["files"] for item in entries]) + bursts["files_omitted"] != differ:
+        errors.append("the bursts do not account for every file that differs")
+    total = sum([item["listed"] for item in entries])
+    # Omitted bursts can contain listed files, so the total is only exact without them.
+    if total > listed or (not bursts["bursts_omitted"] and total != listed):
+        errors.append("the bursts do not agree with the number of files listed")
+    if any(item["listed"] > item["files"] for item in entries):
+        errors.append("a burst lists more files than it has")
 
 
 def _field_errors(field, size, where, errors):

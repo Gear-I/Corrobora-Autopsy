@@ -11,21 +11,50 @@ import hashlib
 import io
 import json
 import os
+import re
 import time
 
 import corrobora_schema_validator as contract
 
-PLUGIN_VERSION = "0.1.0"
-SCHEMA_VERSION = "1.0.0"
-PARSER_NAME = "synthetic-demo"
+PLUGIN_VERSION = "0.3.0"
+SCHEMA_VERSION = "1.2.0"
+MFT_PARSER = "ntfs-mft"
+DEMO_PARSER = "synthetic-demo"
 FILE_SUFFIX = ".crbdemo"
+# Patterns for Autopsy's file search. parser_for() then decides by the exact name.
+FILE_SEARCHES = ("$MFT", "%" + FILE_SUFFIX)
 
 RECORD_TYPE = ("CORROBORA_SYNTHETIC_DEMO", "Corrobora SYNTHETIC Demo Record (Not Evidence)")
+MFT_TYPE = ("CORROBORA_MFT_CREATED_DIFFERENCE", "Corrobora $MFT Created Time Difference")
+MFT_SUMMARY_TYPE = ("CORROBORA_MFT_SUMMARY", "Corrobora $MFT Summary")
+MFT_BURST_TYPE = ("CORROBORA_MFT_BURST", "Corrobora $MFT Burst of Differences")
 ISSUE_TYPE = ("CORROBORA_PROCESSING_ISSUE", "Corrobora Processing Issue")
 SYNTHETIC_NOTICE = (
     "SYNTHETIC DEMONSTRATION DATA in a format invented by the Corrobora project. "
     "Not a forensic finding."
 )
+MFT_NOTICE = (
+    "Observation, not a sign of manipulation by itself. Extracting archives, installers, and copy "
+    "or synchronisation tools also cause this difference."
+)
+BURST_NOTICE = (
+    "Calculated, not read from the disk: files that differ and were created close together, going "
+    "by $FILE_NAME. Installing or updating software causes such bursts. A changed file can be "
+    "part of a large burst."
+)
+_MFT_RESULTS = {
+    "reported": "reported",
+    "within_tolerance": "created times equal within 2 seconds",
+    "over_limit": "differ, but left out because of the configured limit",
+    "outside_time_range": "differ, but outside the configured time range",
+    "created_time_not_set": "a created time is not set",
+    "no_file_name": "no file name in the record",
+    "no_standard_information": "no $STANDARD_INFORMATION in the record",
+    "extension_record": "continuation of another record",
+    "never_used": "never used",
+    "damaged": "damaged, not parsed",
+}
+_MFT_TIMES = ("created", "modified", "record_changed", "accessed")
 
 # Exit codes for which the engine's records may be imported.
 _IMPORTABLE = {0: "complete", 3: "partial"}
@@ -47,7 +76,13 @@ _SETTING_LIMITS = {
     "max_records": 1000000,
     "max_record_bytes": 16 * 1024 ** 2,
     "max_result_bytes": 512 * 1024 ** 2,
+    "mft_burst_gap_seconds": 31536000,
 }
+# Set by the examiner to choose what is listed. The time ends may be null.
+_GAP_SETTING = "mft_burst_gap_seconds"
+_RANGE_SETTINGS = ("mft_created_from", "mft_created_to")
+_UTC = re.compile(
+    "^([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})([.][0-9]{1,7})?Z$")
 _REQUEST_LIMITS = ("max_input_bytes", "max_records", "max_record_bytes", "max_result_bytes")
 
 # Attribute type name -> (kind, display name). TSK_ types already exist in Autopsy.
@@ -60,6 +95,24 @@ ATTRIBUTE_TYPES = {
     "CORROBORA_TIME_ORIGINAL": ("string", "Original Timestamp"),
     "CORROBORA_TIME_UTC": ("string", "Normalized Timestamp (UTC)"),
     "CORROBORA_TIME_INTERPRETATION": ("string", "Timestamp Interpretation"),
+    "CORROBORA_MFT_PATH": ("string", "Path (from $MFT)"),
+    "CORROBORA_MFT_DIFFERENCE": ("string", "Created Time Difference"),
+    "CORROBORA_MFT_DIFFERENCE_SECONDS": ("long", "Created Time Difference (s, SI minus FN)"),
+    "CORROBORA_MFT_SI_CREATED": ("string", "SI Created (UTC)"),
+    "CORROBORA_MFT_SI_MODIFIED": ("string", "SI Modified (UTC)"),
+    "CORROBORA_MFT_SI_RECORD_CHANGED": ("string", "SI Record Changed (UTC)"),
+    "CORROBORA_MFT_SI_ACCESSED": ("string", "SI Accessed (UTC)"),
+    "CORROBORA_MFT_FN_CREATED": ("string", "FN Created (UTC)"),
+    "CORROBORA_MFT_FN_MODIFIED": ("string", "FN Modified (UTC)"),
+    "CORROBORA_MFT_FN_RECORD_CHANGED": ("string", "FN Record Changed (UTC)"),
+    "CORROBORA_MFT_FN_ACCESSED": ("string", "FN Accessed (UTC)"),
+    "CORROBORA_MFT_BURST_FILES": ("long", "Files in Same Burst"),
+    "CORROBORA_MFT_BURST_START": ("string", "Burst Start (UTC)"),
+    "CORROBORA_MFT_BURST_END": ("string", "Burst End (UTC)"),
+    "CORROBORA_MFT_BURST_LISTED": ("long", "Files Listed From Burst"),
+    "CORROBORA_MFT_SETTINGS": ("string", "Settings Used"),
+    "CORROBORA_MFT_RECORDS_EXAMINED": ("long", "MFT Records Examined"),
+    "CORROBORA_MFT_FILES_REPORTED": ("long", "MFT Records Reported"),
     "CORROBORA_SOURCE_SHA256": ("string", "Source File SHA-256"),
     "CORROBORA_HASH_VERIFICATION": ("string", "Export Verification"),
     "CORROBORA_SOURCE_ALLOCATION": ("string", "Source File Allocation"),
@@ -74,6 +127,15 @@ ATTRIBUTE_TYPES = {
     "CORROBORA_ISSUE_SEVERITY": ("string", "Issue Severity"),
     "CORROBORA_ISSUE_CODE": ("string", "Issue Code"),
 }
+
+
+def parser_for(file_name):
+    """Return the parser for a file name, or None. The engine then checks the content."""
+    if file_name == "$MFT":
+        return MFT_PARSER
+    if file_name.lower().endswith(FILE_SUFFIX):
+        return DEMO_PARSER
+    return None
 
 
 class BridgeError(Exception):
@@ -119,7 +181,8 @@ def _read_json(path, limit, code):
 def load_settings(plugin_dir):
     path = os.path.join(plugin_dir, "config", "plugin.json")
     settings = _read_json(path, 65536, "settings_invalid")
-    if not isinstance(settings, dict) or set(settings) != set(_SETTING_LIMITS):
+    names = set(_SETTING_LIMITS) | set(_RANGE_SETTINGS)
+    if not isinstance(settings, dict) or set(settings) != names:
         raise BridgeError("settings_invalid", "config/plugin.json has missing or unknown settings.")
     for name, highest in _SETTING_LIMITS.items():
         value = settings[name]
@@ -128,7 +191,30 @@ def load_settings(plugin_dir):
             raise BridgeError(
                 "settings_invalid", "%s must be a whole number from 1 to %d." % (name, highest)
             )
+    ends = [_time_key(name, settings[name]) for name in _RANGE_SETTINGS]
+    if None not in ends and ends[0] > ends[1]:
+        raise BridgeError("settings_invalid", "mft_created_from is later than mft_created_to.")
     return settings
+
+
+def _time_key(name, value):
+    """Check a UTC time and return it in a form that sorts by time. The engine checks it too."""
+    if value is None:
+        return None
+    match = _UTC.match(value) if contract._is_type(value, "string") else None
+    if match is None:
+        raise BridgeError(
+            "settings_invalid",
+            "%s must be null or a UTC time like 2024-01-31T13:45:00.1234567Z." % name)
+    return match.group(1), (match.group(2) or ".").ljust(8, "0")
+
+
+def mft_options(settings):
+    return {
+        "burst_gap_seconds": settings[_GAP_SETTING],
+        "created_from": settings[_RANGE_SETTINGS[0]],
+        "created_to": settings[_RANGE_SETTINGS[1]],
+    }
 
 
 def load_result_schema(plugin_dir):
@@ -227,16 +313,17 @@ def clean_work_dir(base_dir, work_dir):
     )
 
 
-def write_request(path, request_id, source, input_path, settings):
+def write_request(path, request_id, source, input_path, settings, parser):
     """Write the engine request. Evidence names go here, never on a command line."""
     request = {
         "schema": "corrobora-autopsy/request",
         "schema_version": SCHEMA_VERSION,
         "request_id": request_id,
-        "parser": PARSER_NAME,
+        "parser": parser,
         "input_path": input_path,
         "source": source,
         "limits": dict((name, settings[name]) for name in _REQUEST_LIMITS),
+        "options": mft_options(settings),
     }
     with io.open(path, "wb") as stream:
         stream.write(_canonical(request).encode("ascii"))
@@ -247,7 +334,7 @@ def write_request(path, request_id, source, input_path, settings):
 # --------------------------------------------------------------------------
 
 
-def read_result(path, exit_code, schema, request_id, source, settings):
+def read_result(path, exit_code, schema, request_id, source, settings, parser):
     """Load the engine's output and accept it only if everything agrees."""
     document = _read_json(path, settings["max_result_bytes"], "result_invalid")
     try:
@@ -272,8 +359,11 @@ def read_result(path, exit_code, schema, request_id, source, settings):
             raise BridgeError("result_mismatch", "The engine result describes another file.")
     if returned["hash_verification"] != "match":
         raise BridgeError("result_mismatch", "The engine did not verify the evidence hash.")
-    if document["parser"]["name"] != PARSER_NAME or not document["parser"]["synthetic"]:
+    used = document["parser"]
+    if used["name"] != parser or used["synthetic"] != (parser == DEMO_PARSER):
         raise BridgeError("result_mismatch", "The engine used an unexpected parser.")
+    if document["options"] != (mft_options(settings) if parser == MFT_PARSER else None):
+        raise BridgeError("result_mismatch", "The engine used other settings.")
     return document
 
 
@@ -303,27 +393,30 @@ def _position(provenance):
     return items
 
 
+def _text(field):
+    value = field["parsed_value"]
+    return "(not decodable, see field details)" if value is None else _visible(value)
+
+
+def _parser_text(document):
+    return "%s %s (engine %s)" % (
+        document["parser"]["name"], document["parser"]["version"], document["engine"]["version"])
+
+
 def record_attributes(document, record, allocation):
     """Turn one engine record into ordered [attribute type, value] pairs."""
     source = document["source"]
-    parser = document["parser"]
     fields = dict((field["name"], field) for field in record["fields"])
-    label = fields["label"]["parsed_value"]
-    time = fields["timestamp"]["timestamp"]
     warnings = list(record["warnings"])
     for field in record["fields"]:
         warnings += field["warnings"]
 
-    attributes = [
-        ["TSK_COMMENT", SYNTHETIC_NOTICE],
-        ["CORROBORA_RECORD_ID", record["record_identifier"]],
-        ["CORROBORA_RECORD_LABEL",
-         "(not decodable, see field details)" if label is None else _visible(label)],
+    if document["parser"]["name"] == MFT_PARSER:
+        attributes = _mft_values(record, fields)
+    else:
+        attributes = _demo_values(record, fields)
+    attributes += [
         ["CORROBORA_RECOVERY_STATUS", record["recovery_status"]],
-        ["CORROBORA_TIME_ORIGINAL",
-         "%s (%s)" % (time["original_value"], time["original_encoding"])],
-        ["CORROBORA_TIME_UTC", time["normalized_utc"] or "Not available"],
-        ["CORROBORA_TIME_INTERPRETATION", time["interpretation"]],
         ["CORROBORA_SOURCE_SHA256", source["sha256"]],
         ["CORROBORA_HASH_VERIFICATION",
          "Exported copy matches the bytes read through Autopsy"],
@@ -332,21 +425,105 @@ def record_attributes(document, record, allocation):
     attributes += _position(record["provenance"])
     attributes += [
         ["CORROBORA_FIELD_DETAILS", _canonical(record["fields"])],
-        ["CORROBORA_PARSER", "%s %s (engine %s)" % (
-            parser["name"], parser["version"], document["engine"]["version"])],
+        ["CORROBORA_PARSER", _parser_text(document)],
         ["CORROBORA_WARNINGS", "; ".join(warnings) or "None reported"],
     ]
     return _with_key("record", attributes)
 
 
-def issue_attributes(code, message, severity, sha256, offset=None, length=None):
+def _demo_values(record, fields):
+    time = fields["timestamp"]["timestamp"]
+    return [
+        ["TSK_COMMENT", SYNTHETIC_NOTICE],
+        ["CORROBORA_RECORD_ID", record["record_identifier"]],
+        ["CORROBORA_RECORD_LABEL", _text(fields["label"])],
+        ["CORROBORA_TIME_ORIGINAL",
+         "%s (%s)" % (time["original_value"], time["original_encoding"])],
+        ["CORROBORA_TIME_UTC", time["normalized_utc"] or "Not available"],
+        ["CORROBORA_TIME_INTERPRETATION", time["interpretation"]],
+    ]
+
+
+def _mft_values(record, fields):
+    attributes = [
+        ["TSK_COMMENT", MFT_NOTICE],
+        ["CORROBORA_RECORD_ID", record["record_identifier"]],
+        ["CORROBORA_RECORD_LABEL", _text(fields["file_name"])],
+        ["CORROBORA_MFT_PATH", _text(fields["path"])],
+        ["CORROBORA_MFT_DIFFERENCE", _text(fields["created_difference"])],
+    ]
+    ticks = fields["created_difference_ticks"]["parsed_value"]
+    if ticks is not None:
+        # Rounded towards zero. The full precision is in the text and the field details.
+        seconds = abs(ticks) // 10000000
+        attributes.append(["CORROBORA_MFT_DIFFERENCE_SECONDS", -seconds if ticks < 0 else seconds])
+    for prefix in ("si", "fn"):
+        for name in _MFT_TIMES:
+            time = fields[prefix + "_" + name]["timestamp"]
+            text = time["normalized_utc"] or "Not available: " + time["interpretation"]
+            attributes.append(
+                ["CORROBORA_MFT_%s_%s" % (prefix.upper(), name.upper()), text])
+    attributes += [
+        ["CORROBORA_MFT_BURST_FILES", fields["burst_files"]["parsed_value"]],
+        ["CORROBORA_MFT_BURST_START", _text(fields["burst_start"])],
+    ]
+    return attributes
+
+
+def _has_range(options):
+    return options["created_from"] is not None or options["created_to"] is not None
+
+
+def _settings_text(options):
+    text = "Longest pause within a burst: %d s. " % options["burst_gap_seconds"]
+    if not _has_range(options):
+        return text + "No time range. Files from the smallest bursts are listed first."
+    return text + "Only files with a $FILE_NAME created time from %s to %s, in order of time." % (
+        options["created_from"] or "the start", options["created_to"] or "the end")
+
+
+def burst_attributes(document, burst):
+    ends = [burst[name]["normalized_utc"] or "Not available: " + burst[name]["interpretation"]
+            for name in ("first", "last")]
+    return _with_key("burst", [
+        ["TSK_COMMENT", BURST_NOTICE],
+        ["CORROBORA_MFT_BURST_FILES", burst["files"]],
+        ["CORROBORA_MFT_BURST_LISTED", burst["listed"]],
+        ["CORROBORA_MFT_BURST_START", ends[0]],
+        ["CORROBORA_MFT_BURST_END", ends[1]],
+        ["CORROBORA_MFT_SETTINGS", _settings_text(document["options"])],
+        ["CORROBORA_SOURCE_SHA256", document["source"]["sha256"]],
+        ["CORROBORA_PARSER", _parser_text(document)],
+    ])
+
+
+def summary_attributes(document):
+    """Say what became of every record that was examined, so nothing is left out silently."""
+    counts = [(item["result"], item["count"])
+              for item in document["statistics"]["records_by_result"]]
+    lines = ["%s: %d" % (_MFT_RESULTS.get(name, name), count) for name, count in counts]
+    comment = "Every record is counted once. " + "; ".join(lines) + "."
+    if _has_range(document["options"]):
+        comment += " Burst entries are only added by a run without a time range."
+    return _with_key("summary", [
+        ["TSK_COMMENT", comment],
+        ["CORROBORA_MFT_SETTINGS", _settings_text(document["options"])],
+        ["CORROBORA_MFT_RECORDS_EXAMINED", document["statistics"]["records_examined"]],
+        ["CORROBORA_MFT_FILES_REPORTED", dict(counts).get("reported", 0)],
+        ["CORROBORA_SOURCE_SHA256", document["source"]["sha256"]],
+        ["CORROBORA_PARSER", _parser_text(document)],
+        ["CORROBORA_WARNINGS", " ".join(document["limitations"]) or "None reported"],
+    ])
+
+
+def issue_attributes(parser, code, message, severity, sha256, offset=None, length=None):
     """Turn a problem into attributes, so it stays in the case and not only in a log."""
     attributes = [
         ["TSK_COMMENT", _visible(message)],
         ["CORROBORA_ISSUE_SEVERITY", severity],
         ["CORROBORA_ISSUE_CODE", code],
         ["CORROBORA_SOURCE_SHA256", sha256 or "Not available"],
-        ["CORROBORA_PARSER", "%s (plugin %s)" % (PARSER_NAME, PLUGIN_VERSION)],
+        ["CORROBORA_PARSER", "%s (plugin %s)" % (parser, PLUGIN_VERSION)],
     ]
     if offset is not None:
         attributes += [
@@ -357,12 +534,34 @@ def issue_attributes(code, message, severity, sha256, offset=None, length=None):
     return _with_key("issue", attributes)
 
 
+def counted_as(type_name):
+    """What an artifact counts as in the closing message. None: summaries and bursts.
+
+    New artifacts and those already in the case use the same rule, so that the
+    totals of a repeated run agree with the first one.
+    """
+    if type_name == ISSUE_TYPE[0]:
+        return "issues"
+    if type_name in (MFT_SUMMARY_TYPE[0], MFT_BURST_TYPE[0]):
+        return None
+    return "records"
+
+
 def result_items(document, allocation):
-    """Yield (artifact type, attributes) for every record and issue."""
+    """Yield (artifact type, attributes) for the summary, bursts, records and issues."""
+    parser = document["parser"]["name"]
+    if document["statistics"]["records_by_result"] is not None:
+        yield MFT_SUMMARY_TYPE, summary_attributes(document)
+    # With a time range the number listed says nothing about the other bursts.
+    if document["bursts"] is not None and not _has_range(document["options"]):
+        for burst in document["bursts"]["entries"]:
+            yield MFT_BURST_TYPE, burst_attributes(document, burst)
     for record in document["records"]:
-        yield RECORD_TYPE, record_attributes(document, record, allocation)
+        yield (MFT_TYPE if parser == MFT_PARSER else RECORD_TYPE,
+               record_attributes(document, record, allocation))
     for issue in document["issues"]:
         yield ISSUE_TYPE, issue_attributes(
-            issue["code"], issue["message"], issue["severity"], document["source"]["sha256"],
+            parser, issue["code"], issue["message"], issue["severity"],
+            document["source"]["sha256"],
             issue["byte_offset"], issue["byte_length"],
         )

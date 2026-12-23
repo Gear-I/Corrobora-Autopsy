@@ -72,6 +72,15 @@ def damaged_sample() -> bytes:
     return bytes(changed)
 
 
+def files() -> dict[str, bytes]:
+    """The three files that the full check in Autopsy uses."""
+    return {
+        "sample.crbdemo": sample(),
+        "damaged.crbdemo": damaged_sample(),
+        "invalid.crbdemo": b"not a demonstration file",
+    }
+
+
 if __name__ == "__main__":
     folder = Path(sys.argv[1])
     folder.mkdir(parents=True, exist_ok=True)

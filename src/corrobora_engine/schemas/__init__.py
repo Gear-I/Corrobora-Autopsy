@@ -8,7 +8,7 @@ from typing import Any
 
 from corrobora_engine.schemas import corrobora_schema_validator as validator
 
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.2.0"
 RESULT_SCHEMA_NAME = "corrobora-autopsy/result"
 REQUEST_SCHEMA_NAME = "corrobora-autopsy/request"
 

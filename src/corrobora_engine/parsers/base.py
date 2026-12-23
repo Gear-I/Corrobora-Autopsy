@@ -8,6 +8,7 @@ from typing import Any, ClassVar
 from corrobora_engine.models import ParseOutcome
 from corrobora_engine.provenance import SourceFile
 from corrobora_engine.utilities.limits import Limits
+from corrobora_engine.utilities.options import Options
 
 
 class ArtifactParser(ABC):
@@ -24,14 +25,15 @@ class ArtifactParser(ABC):
     file_patterns: ClassVar[tuple[str, ...]]
     synthetic: ClassVar[bool]
     limitations: ClassVar[tuple[str, ...]]
+    uses_options: ClassVar[bool] = False
 
     @abstractmethod
     def matches(self, source: SourceFile) -> bool:
         """Whether the content (not the file name) has this parser's format."""
 
     @abstractmethod
-    def parse(self, source: SourceFile, limits: Limits) -> ParseOutcome:
-        """Parse the source within the given limits."""
+    def parse(self, source: SourceFile, limits: Limits, options: Options) -> ParseOutcome:
+        """Parse the source within the given limits. Options only matter if it uses them."""
 
     @classmethod
     def describe(cls) -> dict[str, Any]:

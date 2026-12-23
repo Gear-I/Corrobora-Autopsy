@@ -4,6 +4,7 @@ import json
 import re
 
 import corrobora_bridge as bridge
+import mft_builder as mft
 import pytest
 from conftest import FIXTURES, PLUGIN, SCHEMAS
 
@@ -28,7 +29,7 @@ def exchange(run_engine, tmp_path):
         data = FIXTURES / name
         source = _source(sha256 or bridge.sha256_file(str(data)))
         request = tmp_path / "request.json"
-        bridge.write_request(str(request), "id-1", source, str(data), SETTINGS)
+        bridge.write_request(str(request), "id-1", source, str(data), SETTINGS, "synthetic-demo")
         result = run_engine("analyze", "--request", request)
         path = tmp_path / "result.json"
         path.write_bytes(result.stdout)
@@ -38,7 +39,9 @@ def exchange(run_engine, tmp_path):
 
 
 def _read(path, code, source, request_id="id-1"):
-    return bridge.read_result(str(path), code, SCHEMA, request_id, source, SETTINGS)
+    return bridge.read_result(
+        str(path), code, SCHEMA, request_id, source, SETTINGS, "synthetic-demo"
+    )
 
 
 def test_round_trip(exchange):
@@ -107,7 +110,7 @@ def test_oversized_output_is_refused(exchange):
     path, code, source = exchange()
     small = dict(SETTINGS, max_result_bytes=100)
     with pytest.raises(bridge.BridgeError):
-        bridge.read_result(str(path), code, SCHEMA, "id-1", source, small)
+        bridge.read_result(str(path), code, SCHEMA, "id-1", source, small, "synthetic-demo")
 
 
 def test_nul_characters_are_made_visible():
@@ -265,3 +268,124 @@ def test_plugin_never_uses_a_shell_or_writes_to_the_case_database():
         "getConnection",
     ):
         assert forbidden not in text
+
+
+# $MFT ------------------------------------------------------------------------
+
+
+@pytest.fixture
+def mft_document(run_engine, tmp_path):
+    root = mft.reference(5, 5)
+    early = (mft.T0 - 15_000_000 * 60, *mft.SAME[1:])
+    data = tmp_path / "evidence.bin"
+    data.write_bytes(
+        mft.table(
+            {
+                6: mft.record(6, mft.standard(early), mft.file_name("a.txt", root)),
+                7: mft.record(7, mft.standard(mft.SAME), mft.file_name("b.txt", root, early)),
+                8: b"BAAD" * 256,
+            }
+        )
+    )
+    source = {**_source(bridge.sha256_file(str(data))), "original_name": "$MFT"}
+    request = tmp_path / "request.json"
+    bridge.write_request(str(request), "id-1", source, str(data), SETTINGS, "ntfs-mft")
+    result = run_engine("analyze", "--request", request)
+    path = tmp_path / "result.json"
+    path.write_bytes(result.stdout)
+    return bridge.read_result(str(path), result.code, SCHEMA, "id-1", source, SETTINGS, "ntfs-mft")
+
+
+def test_parser_is_chosen_by_name():
+    assert bridge.parser_for("$MFT") == "ntfs-mft"
+    assert bridge.parser_for("X.CRBDEMO") == "synthetic-demo"
+    for name in ("$MFTMirr", "$mft", "MFT", "a.txt", "$MFT.txt"):
+        assert bridge.parser_for(name) is None
+
+
+def test_mft_results_become_artifacts(mft_document):
+    items = list(bridge.result_items(mft_document, "Allocated"))
+    assert [kind[0] for kind, _ in items] == [
+        "CORROBORA_MFT_SUMMARY",
+        "CORROBORA_MFT_BURST",
+        "CORROBORA_MFT_CREATED_DIFFERENCE",
+        "CORROBORA_MFT_CREATED_DIFFERENCE",
+        "CORROBORA_PROCESSING_ISSUE",
+    ]
+    for _, attributes in items:
+        assert len(dict(attributes)) == len(attributes)
+        for name, value in attributes:
+            kind = bridge.ATTRIBUTE_TYPES[name][0]
+            assert isinstance(value, int if kind == "long" else str), name
+    summary, burst, first, second, issue = (dict(attributes) for _, attributes in items)
+    assert summary["CORROBORA_MFT_RECORDS_EXAMINED"] == 9
+    assert summary["CORROBORA_MFT_FILES_REPORTED"] == 2
+    assert "damaged, not parsed: 1" in summary["TSK_COMMENT"]
+    assert (burst["CORROBORA_MFT_BURST_FILES"], burst["CORROBORA_MFT_BURST_LISTED"]) == (2, 2)
+    assert "600 s" in burst["CORROBORA_MFT_SETTINGS"]
+    assert first["CORROBORA_MFT_BURST_FILES"] == 2
+    assert first["CORROBORA_MFT_PATH"] == "/b.txt"
+    first, second = second, first
+    assert first["CORROBORA_MFT_PATH"] == "/a.txt"
+    assert first["CORROBORA_MFT_DIFFERENCE_SECONDS"] == -90
+    assert second["CORROBORA_MFT_DIFFERENCE_SECONDS"] == 90
+    assert "not a sign of manipulation" in first["TSK_COMMENT"]
+    assert issue["CORROBORA_PARSER"].startswith("ntfs-mft")
+
+
+def test_repeated_runs_are_counted_like_the_first(mft_document):
+    kinds = [bridge.counted_as(kind[0]) for kind, _ in bridge.result_items(mft_document, "x")]
+    assert kinds == [None, None, "records", "records", "issues"]
+    assert bridge.counted_as(bridge.RECORD_TYPE[0]) == "records"
+
+
+def test_every_result_category_has_a_description():
+    from corrobora_engine.parsers import mft as parser
+
+    assert set(parser._RESULTS) == set(bridge._MFT_RESULTS)
+
+
+def test_result_of_another_parser_is_refused(exchange):
+    path, code, source = exchange()
+    with pytest.raises(bridge.BridgeError, match="unexpected parser"):
+        bridge.read_result(str(path), code, SCHEMA, "id-1", source, SETTINGS, "ntfs-mft")
+
+
+def test_results_must_account_for_every_record(mft_document):
+    mft_document["statistics"]["records_examined"] += 1
+    assert bridge.contract.result_rule_errors(mft_document) == [
+        "the results do not account for every examined record"
+    ]
+
+
+def test_bursts_must_account_for_every_file(mft_document):
+    mft_document["bursts"]["entries"][0]["files"] += 1
+    assert bridge.contract.result_rule_errors(mft_document) == [
+        "the bursts do not account for every file that differs"
+    ]
+
+
+def test_a_time_range_is_stated_and_adds_no_burst_entries(mft_document):
+    mft_document["options"]["created_from"] = "2024-01-01T00:00:00Z"
+    items = list(bridge.result_items(mft_document, "Allocated"))
+    assert "CORROBORA_MFT_BURST" not in [kind[0] for kind, _ in items]
+    summary = dict(items[0][1])
+    assert "from 2024-01-01T00:00:00Z to the end" in summary["CORROBORA_MFT_SETTINGS"]
+    assert "without a time range" in summary["TSK_COMMENT"]
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"mft_burst_gap_seconds": 0},
+        {"mft_created_from": "yesterday"},
+        {"mft_created_from": 5},
+        {"mft_created_from": "2024-01-02T00:00:00Z", "mft_created_to": "2024-01-01T00:00:00Z"},
+        {"mft_created_from": "2024-01-01T00:00:00.2Z", "mft_created_to": "2024-01-01T00:00:00.1Z"},
+    ],
+)
+def test_wrong_mft_settings_are_refused(tmp_path, change):
+    (tmp_path / "config").mkdir()
+    (tmp_path / "config" / "plugin.json").write_text(json.dumps({**SETTINGS, **change}), "utf-8")
+    with pytest.raises(bridge.BridgeError):
+        bridge.load_settings(str(tmp_path))

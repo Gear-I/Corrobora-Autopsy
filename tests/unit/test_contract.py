@@ -18,13 +18,19 @@ def document():
     from corrobora_engine.parsers import get_parser
     from corrobora_engine.provenance import SourceDescription, SourceFile
     from corrobora_engine.utilities.limits import Limits
+    from corrobora_engine.utilities.options import Options
 
     parser = get_parser("synthetic-demo")
     with SourceFile(FIXTURES / "damaged.crbdemo", 10**6) as source:
-        outcome = parser.parse(source, Limits())
+        outcome = parser.parse(source, Limits(), Options())
         described = source.to_dict(SourceDescription(), "not_checked")
     result = cli._result(
-        status="partial", request_id="r", parser=parser, source=described, outcome=outcome
+        status="partial",
+        request_id="r",
+        parser=parser,
+        options=None,
+        source=described,
+        outcome=outcome,
     )
     return json.loads(cli._encode(result))
 

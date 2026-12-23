@@ -3,10 +3,14 @@
 from __future__ import annotations
 
 from corrobora_engine.parsers.base import ArtifactParser
+from corrobora_engine.parsers.mft import MftParser
 from corrobora_engine.parsers.synthetic_demo import SyntheticDemoParser
 from corrobora_engine.utilities.errors import EngineError, ExitCode
 
-PARSERS: dict[str, type[ArtifactParser]] = {SyntheticDemoParser.name: SyntheticDemoParser}
+PARSERS: dict[str, type[ArtifactParser]] = {
+    MftParser.name: MftParser,
+    SyntheticDemoParser.name: SyntheticDemoParser,
+}
 
 
 def get_parser(name: str) -> ArtifactParser:

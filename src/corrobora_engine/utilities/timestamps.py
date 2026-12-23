@@ -15,6 +15,14 @@ _TICKS_PER_SECOND = 10_000_000
 _UINT64_MAX = 2**64 - 1
 
 
+def datetime_to_filetime(moment: datetime, ticks: int) -> int:
+    """Convert a UTC time in whole seconds, plus 100 ns ticks, to a FILETIME."""
+    seconds = (moment - _FILETIME_EPOCH) // timedelta(seconds=1)
+    if seconds < 0:
+        raise ValueError("a FILETIME cannot be before 1601")
+    return seconds * _TICKS_PER_SECOND + ticks
+
+
 def filetime_to_timestamp(value: int) -> Timestamp:
     """Convert a FILETIME (100 ns ticks since 1601-01-01 UTC) at full precision."""
     if not 0 <= value <= _UINT64_MAX:

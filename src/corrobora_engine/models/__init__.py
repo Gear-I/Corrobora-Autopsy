@@ -2,6 +2,8 @@
 
 from corrobora_engine.models.results import (
     Availability,
+    Burst,
+    Bursts,
     Field,
     Issue,
     OffsetReference,
@@ -15,6 +17,8 @@ from corrobora_engine.models.results import (
 
 __all__ = [
     "Availability",
+    "Burst",
+    "Bursts",
     "Field",
     "Issue",
     "OffsetReference",

@@ -1,6 +1,7 @@
 # Artifact selection report (for Phase 2)
 
-Status: **proposal, waiting for approval.** Nothing here is implemented.
+Status: **`$MFT` was approved on 22 December 2026 and is implemented** ([ARTIFACT_SUPPORT.md](ARTIFACT_SUPPORT.md)).
+The rest of this report is as it was when the choice was made.
 
 Reviewed: Corrobora 0.5.0 at commit `38573d9` (source reading, not a new validation),
 the installed Autopsy 4.23.1, and the community plugins listed in
@@ -75,6 +76,6 @@ than a set tolerance, and must state how many records were left out.
 4. A licensed public image, once its licence has been checked.
 5. A run on real data by the examiner.
 
-## Decision needed
+## Decision
 
-Approve `$MFT`, or choose another candidate, before Phase 2 starts.
+`$MFT` was approved.

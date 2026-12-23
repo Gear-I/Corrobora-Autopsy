@@ -11,6 +11,7 @@ import sys
 from pathlib import Path
 
 import corrobora_bridge as bridge
+import mft_builder as mft
 import pytest
 from conftest import FIXTURES, PLUGIN, ROOT, SCHEMAS
 
@@ -63,9 +64,16 @@ def plugin_copy(tmp_path):
 
 @pytest.mark.jython
 @pytest.mark.skipif(not _jython_jar() or not _java(), reason="Jython or Java is not available")
-@pytest.mark.parametrize("name", ["sample.crbdemo", "damaged.crbdemo"])
+@pytest.mark.parametrize("name", ["sample.crbdemo", "damaged.crbdemo", "$MFT"])
 def test_bridge_gives_the_same_result_under_jython(run_engine, tmp_path, plugin_copy, name):
     data = FIXTURES / name
+    parser = bridge.parser_for(name)
+    if name == "$MFT":
+        root = mft.reference(5, 5)
+        early = (mft.T0 - mft.DAY - 1, *mft.SAME[1:])
+        entry = mft.record(6, mft.standard(early), mft.file_name("caf\u00e9 \u65e5.txt", root))
+        data = tmp_path / "evidence.bin"
+        data.write_bytes(mft.table({6: entry, 7: b"BAAD" * 256}))
     sha256 = bridge.sha256_file(str(data))
     source = {
         "autopsy_content_id": 42,
@@ -75,7 +83,7 @@ def test_bridge_gives_the_same_result_under_jython(run_engine, tmp_path, plugin_
     }
     settings = bridge.load_settings(str(PLUGIN))
     request, result = tmp_path / "request.json", tmp_path / "result.json"
-    bridge.write_request(str(request), "id-1", source, str(data), settings)
+    bridge.write_request(str(request), "id-1", source, str(data), settings, parser)
     engine = run_engine("analyze", "--request", request)
     result.write_bytes(engine.stdout)
 
@@ -88,10 +96,13 @@ def test_bridge_gives_the_same_result_under_jython(run_engine, tmp_path, plugin_
         result,
         sha256,
         engine.code,
+        parser,
     )
     assert done.returncode == 0, done.stderr
     schema = json.loads((SCHEMAS / "result.schema.json").read_text("utf-8"))
-    document = bridge.read_result(str(result), engine.code, schema, "id-1", source, settings)
+    document = bridge.read_result(
+        str(result), engine.code, schema, "id-1", source, settings, parser
+    )
     expected = json.loads(json.dumps(list(bridge.result_items(document, "Allocated"))))
     assert json.loads(done.stdout) == expected
 

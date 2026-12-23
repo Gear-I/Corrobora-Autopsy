@@ -8,5 +8,4 @@
 | 4 | v0.5.0 | More regression data, resource handling, compatibility tests | Planned |
 | 5 | v0.6.0 | Public alpha | Planned. Needs maintainer approval |
 
-Possible later plugins: Evidence Provenance, ESE Explorer, Mobile Analyzer, Chat Analyzer,
-Chromium Analyzer, Artifact Validator. Nothing has been built for them.
+Possible later plugins are listed in the [README](../README.md#plugins). Nothing has been built for them.

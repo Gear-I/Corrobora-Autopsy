@@ -67,6 +67,7 @@ def main() -> int:
 
     csv.field_size_limit(2**31 - 1)
     theirs = read_csv(args.csv)
+    left = {number: list(rows) for number, rows in theirs.items()}  # not matched yet
     counts: Counter[str] = Counter()
     mismatches: Counter[str] = Counter()
     examples = defaultdict(list)
@@ -91,23 +92,27 @@ def main() -> int:
                 entry = mft._decode(number, raw)
             except mft._Damaged:
                 counts["damaged records"] += 1
+                if left.pop(number, None):
+                    differs("damaged for the parser, read by MFTECmd", number)
                 continue
             if entry is None or entry.base:
                 counts["never used or extension records"] += 1
-                if number in theirs:
-                    differs("record only in MFTECmd", number)
                 continue
             table.merge_extensions(entry)
             ours = mft._preferred(entry.names)
-            rows = list(theirs.get(number, []))
+            # MFTECmd files a record under the number stored in it, the parser under its position.
+            filed = number
+            if entry.stored_number not in (None, number) and ours:
+                counts["records at another position than their number"] += 1
+                filed = entry.stored_number
+            rows = left.get(filed, [])
             counts["records"] += 1
             counts["records in use" if entry.in_use else "deleted records"] += 1
-            if len(ours) != len(rows):
-                differs("number of names", number)
             for name in ours:
                 counts["names"] += 1
                 parent = (name.parent, name.parent_sequence)
                 same = [r for r in rows if r["name"] == name.name and r["parent"] == parent]
+                same = [r for r in same if r["sequence"] == entry.sequence] or same
                 match = next((r for r in same if r["FN times"] == name.times), None)
                 match = match or next(iter(same), None)
                 if match is None:
@@ -134,6 +139,10 @@ def main() -> int:
                     differs(f"path, file {state}", number)
                 else:
                     counts["paths equal"] += 1
+
+        for number, rows in left.items():
+            for _ in rows:
+                differs("name only in MFTECmd", number)
 
         mft._group = group
         mft.MftParser().parse(source, Limits(max_records=1), Options())

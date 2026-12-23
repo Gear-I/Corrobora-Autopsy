@@ -77,7 +77,6 @@ def main() -> int:
         if len(examples[what]) < EXAMPLES:
             examples[what].append(number)
 
-    keys: dict[int, tuple[int, int, int]] = {}  # position -> how MFTECmd's rows name the record
     found: list[mft._Difference] = []
     original = mft._group
 
@@ -110,8 +109,6 @@ def main() -> int:
             counts["records"] += 1
             counts["records in use" if entry.in_use else "deleted records"] += 1
             standard = entry.standard[1] if entry.standard else (0, 0, 0, 0)
-            # Two records can share a number and a sequence, so the created time is needed too.
-            keys[number] = (filed, entry.sequence, standard[0])
             for name in ours:
                 counts["names"] += 1
                 parent = (name.parent, name.parent_sequence)
@@ -123,6 +120,7 @@ def main() -> int:
                     differs("name or parent not found", number)
                     continue
                 rows.remove(match)
+                match["position"] = number
                 counts["names compared"] += 1
                 counts["times compared"] += 8
                 for what, value in {
@@ -150,18 +148,19 @@ def main() -> int:
         mft._group = group
         mft.MftParser().parse(source, Limits(max_records=1), Options())
 
+    # By the parser's position. A row without a match has only its number, and is reported above.
     expected = {
-        (number, row["sequence"], row["SI times"][0])
+        row.get("position", number)
         for number, rows in theirs.items()
         for row in rows
         if row["SI times"][0]
         and row["FN times"][0]
         and abs(row["SI times"][0] - row["FN times"][0]) > mft.TOLERANCE_TICKS
     }
-    ours_differ = {keys[item.number] for item in found}
+    ours_differ = {item.number for item in found}
     counts["files that differ, by the parser"] = len(ours_differ)
     counts["files that differ, by MFTECmd's times"] = len(expected)
-    for number, _, _ in sorted(ours_differ ^ expected):
+    for number in sorted(ours_differ ^ expected):
         differs("differs in one tool only", number)
 
     for name, count in counts.items():

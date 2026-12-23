@@ -26,9 +26,9 @@ CI covers levels 1 and 2. It never installs or runs Autopsy.
 | Every `$MFT` record compared with `istat` 4.15.0 | NTFS test image, Linux | 108 base records, no difference |
 | Full ingest of that image as E01 and as raw image, each twice | Autopsy 4.23.1, Windows, command line | Passed |
 
-The full ingests and the runs on the real disk below were done before two later corrections: where damage
-in a continuation record is reported, and the totals in the closing message of a repeated run. They
-have not been repeated since.
+The runs on the real disk below were done before two later corrections: where damage in a continuation
+record is reported, and the totals in the closing message of a repeated run. They have not been
+repeated since. All checks in the table above include both corrections.
 
 ### One real Windows disk
 

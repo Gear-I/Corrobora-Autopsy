@@ -27,6 +27,8 @@ from corrobora_engine.utilities.limits import Limits
 from corrobora_engine.utilities.options import Options
 from corrobora_engine.utilities.timestamps import filetime_to_timestamp
 
+# istat prints 1970-01-01 00:00:00, second 0 of Unix time, like a time that is not set.
+UNIX_EPOCH = 116_444_736_000_000_000
 LABELS = ("Created", "File Modified", "MFT Modified", "Accessed")
 TIME = re.compile(r"^(Created|File Modified|MFT Modified|Accessed):\t(.+)$", re.MULTILINE)
 
@@ -35,7 +37,7 @@ def ours(times: tuple[int, ...]) -> tuple[str, ...]:
     """Write our times the way istat does, with nine decimals."""
     result = []
     for value in times:
-        text = filetime_to_timestamp(value).normalized_utc
+        text = None if value == UNIX_EPOCH else filetime_to_timestamp(value).normalized_utc
         result.append(f"{text[:10]} {text[11:-1]}00 (UTC)" if text else "not set")
     return tuple(result)
 

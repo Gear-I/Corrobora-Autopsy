@@ -10,7 +10,7 @@
 | 4.23.1 | Windows 11 x64 | Tested in command-line mode. In the Autopsy window, v0.2.0 and v0.3.0 finished on one real image |
 | 4.23.1 | Linux x64 | Untested |
 | Other releases | Any | Untested |
-| Any | macOS | No engine is built. The module refuses to start |
+| Any | macOS | Not supported. No engine is built, and the module refuses to start. CI runs the tests from source on macOS, without Autopsy |
 | Any | ARM64 | No engine is built. The module refuses to start |
 
 Multi-user cases (PostgreSQL) are untested. All tests used a single-user case.
@@ -36,8 +36,9 @@ tried with this plugin:
 | Raw image (`.dd`) with an ext4 file system | Tested |
 | E01 with an NTFS file system | Tested |
 | Raw image with an NTFS file system | Tested |
-| VHD, VHDX, VMDK | Untested |
-| NTFS written by Windows | Read from one real E01 image. The times matched those of MFTECmd |
+| Fixed VHD with an NTFS file system | Tested in command-line mode |
+| Dynamic VHD, VHDX, VMDK | Untested |
+| NTFS written by Windows | Read from one real E01 image and two small test disks (Windows 11, fixed VHD). The times matched those of MFTECmd |
 | FAT, exFAT, APFS and other file systems | Untested |
 | Local disks | Untested |
 

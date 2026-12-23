@@ -5,43 +5,69 @@
 Open-source plugins for the [Autopsy](https://www.autopsy.com/) digital forensics platform that
 show where every reported value came from: which file, which bytes, and how they were read.
 
-> **Pre-Alpha (v0.3.0, unreleased).** The first plugin, Corrobora Artifact Analyzer, compares file
-> times in the NTFS `$MFT`. Its results have been checked on synthetic data and on one real disk. It is
-> not suitable for casework.
+> **Pre-Alpha. Not for casework.** One plugin exists so far. No independent examiner has tested it, and
+> there is no published release.
 
-## What works today
+## Plugins
 
-- Lists the files whose *created* time differs between `$STANDARD_INFORMATION` and `$FILE_NAME` in
-  the NTFS `$MFT`. It reports the difference and draws no conclusion from it.
-- Groups those files into bursts of activity, so that thousands of differences from one software
-  installation do not hide the rest.
-- An Autopsy ingest module that passes files to a separate, offline processing engine and imports
-  the results.
-- Byte offset, length and raw bytes for every value, tied to the source file's SHA-256.
-- Damaged or unreadable data is reported in the case, not skipped silently.
+| Plugin | What it is for | Status |
+|---|---|---|
+| **[Corrobora Artifact Analyzer](#corrobora-artifact-analyzer)** | File times in the NTFS `$MFT` | **Works**, v0.3.0, Pre-Alpha, unreleased |
+| Corrobora Evidence Provenance | Where reported values come from | Idea, not started |
+| Corrobora ESE Explorer | ESE databases, used by Windows and its programs | Idea, not started |
+| Corrobora Mobile Analyzer | Data from mobile devices | Idea, not started |
+| Corrobora Chat Analyzer | Chat messages | Idea, not started |
+| Corrobora Chromium Analyzer | Data from Chromium-based browsers | Idea, not started |
+| Corrobora Artifact Validator | Checking artifact results | Idea, not started |
+
+The ideas have a name and a subject, but no fixed scope, date or code. The current plugin comes
+first: see the [roadmap](docs/ROADMAP.md).
+
+## Corrobora Artifact Analyzer
+
+Windows keeps two sets of times for each file in the NTFS `$MFT`. This ingest module lists the files
+whose two *created* times differ by more than 2 seconds.
+
+**A difference is an observation, not a sign of manipulation.** Moving files from another disk with
+Explorer or unpacking a ZIP can cause it. A file that is not listed is not cleared either: renaming it
+after its time was changed can remove the difference.
+
+| Result in Autopsy | Shows |
+|---|---|
+| Corrobora $MFT Burst of Differences | Groups of differing files created close together. Start here |
+| Corrobora $MFT Created Time Difference | One entry per file name that differs, with all its times |
+| Corrobora $MFT Summary | What became of every record in the `$MFT` |
+| Corrobora Processing Issue | Damaged, unreadable or left-out data |
+| Corrobora SYNTHETIC Demo Record (Not Evidence) | Invented records for trying the plugin |
+
+- Every value has its byte offset, length and raw bytes, tied to the source file's SHA-256.
+- Everything runs offline, in a processing engine separate from Autopsy.
 - Running it again adds no duplicates.
 
-| | |
-|---|---|
-| Supported artifacts | NTFS `$MFT` created times, and synthetic demo records ([details](docs/ARTIFACT_SUPPORT.md)) |
-| Planned | [Roadmap](docs/ROADMAP.md) |
+More: [supported artifacts](docs/ARTIFACT_SUPPORT.md) and [limitations](docs/LIMITATIONS.md).
 
-## Requirements
+### Requirements
 
 - Windows 11 x64 with Autopsy 4.23.1. Other combinations are untested; see
   [compatibility](docs/COMPATIBILITY.md).
 - No Python installation. The package contains the engine.
 
-## Install and use
+### Install and use
 
 See [installation](docs/INSTALLATION.md). There is no download yet; the package has to be
 [built from source](docs/DEVELOPMENT.md#build-and-package).
 
-## Validation status
+### Validation status
 
-Tested with synthetic data. Run once on a real disk image, which held no file the plugin reads, so
-**it has never parsed real evidence.** [Validation](docs/VALIDATION.md) lists what was tested, how, and
-what is still open. Passing tests are not forensic validation.
+| Checked on | Result |
+|---|---|
+| Synthetic data | Automated tests on Windows and Linux |
+| Two small test disks written by Windows 11, with every action logged | Same times as MFTECmd and `istat` |
+| One real Windows disk, about 800,000 records | Same times as MFTECmd |
+
+All checks were made by the developer. Not done: an independent examiner, disks from other real
+computers, Windows 10. [Validation](docs/VALIDATION.md) lists what was tested, how, and what is still
+open. Passing tests are not forensic validation.
 
 ## Documentation
 

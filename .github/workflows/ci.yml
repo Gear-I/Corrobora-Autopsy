@@ -36,7 +36,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        # macOS: tests only. No engine is packaged for it, and the plugin does not run there.
+        os: [windows-latest, ubuntu-latest, macos-latest]
         python: ["3.11", "3.12", "3.14"]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15

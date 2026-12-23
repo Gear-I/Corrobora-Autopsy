@@ -34,6 +34,7 @@ import socket
 import sqlite3
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -166,6 +167,7 @@ def read_artifacts(case: Path) -> dict[int, dict]:
 def check(first: dict, second: dict, samples: dict[str, bytes], case: Path) -> list[str]:
     problems = []
     for kind, expected in (("CORROBORA_SYNTHETIC_DEMO", 6), ("CORROBORA_PROCESSING_ISSUE", 4)):
+        expected = expected if samples else 0
         count = sum(item["type"] == kind for item in first.values())
         if count != expected:
             problems.append(f"expected {expected} {kind}, found {count}")
@@ -215,6 +217,35 @@ def check_mft(artifacts: dict, log: list[dict]) -> list[str]:
     return problems
 
 
+def windows_disk_log(image: Path) -> list[dict]:
+    """Every difference on a disk of make_windows_ntfs_test.ps1, in the form check_mft reads.
+
+    Worked out with the parser's own reading of the $MFT, so this checks the way
+    through Autopsy, not the parser. check_windows_ntfs_test.py and the comparison
+    with MFTECmd check the parser.
+    """
+    import check_windows_ntfs_test as checker
+
+    log = json.loads((image.parent / "actions.json").read_text("utf-8"))
+    data = image.read_bytes()
+    if hashlib.sha256(data).hexdigest() != log["image_sha256"]:
+        raise SystemExit("The image is not the disk that was logged. Its SHA-256 differs.")
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder) / "mft.bin"
+        path.write_bytes(checker.extract_mft(data))
+        with checker.SourceFile(path, checker.Limits().max_input_bytes) as source:
+            files = checker.read_files(source)
+    return [
+        {
+            "action": "change created time",
+            "record": entry.number,
+            "ticks": entry.standard[1][0] - name.times[0],
+        }
+        for found in files.values()
+        for entry, name in found
+    ]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--autopsy", type=Path, required=True, help="autopsy64.exe or bin/autopsy")
@@ -226,8 +257,17 @@ def main() -> int:
     parser.add_argument(
         "--mft-actions", type=Path, help="log of make_ntfs_image.py, if --image was made with it"
     )
+    parser.add_argument(
+        "--windows-disk",
+        action="store_true",
+        help="--image is test.vhd of make_windows_ntfs_test.ps1, next to its actions.json",
+    )
     parser.add_argument("--timeout", type=int, default=600, help="seconds for each Autopsy run")
     args = parser.parse_args()
+
+    if args.windows_disk and not args.image:
+        raise SystemExit("--windows-disk needs --image.")
+    mft_log = windows_disk_log(args.image) if args.windows_disk else []
 
     work = args.work.resolve()
     if work.exists():
@@ -239,7 +279,7 @@ def main() -> int:
     for folder in (user / "python_modules", settings, cases, evidence):
         folder.mkdir(parents=True)
     shutil.copytree(args.plugin, user / "python_modules" / args.plugin.name)
-    samples = demo_builder.files()
+    samples = {} if args.windows_disk else demo_builder.files()
     for name, data in samples.items():
         (evidence / name).write_bytes(data)
     (settings / "CommandLineModeContext.properties").write_text(
@@ -286,6 +326,8 @@ def main() -> int:
         stop_search_server(user)
 
     problems = check(first, second, samples, case)
+    if args.windows_disk:
+        problems += check_mft(first, mft_log)
     if args.mft_actions:
         problems += check_mft(first, json.loads(args.mft_actions.read_text("utf-8")))
     if hash_files(source) != hashes:

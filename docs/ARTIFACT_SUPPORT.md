@@ -8,12 +8,13 @@
 ## NTFS `$MFT`
 
 Windows keeps two sets of times per file: `$STANDARD_INFORMATION` (SI), which programs can change, and
-`$FILE_NAME` (FN), which Windows sets itself. The plugin lists each file name whose two *created* times
-differ by more than 2 seconds, in either direction.
+`$FILE_NAME` (FN), which Windows sets itself, also from the SI times when a file is renamed or moved.
+The plugin lists each file name whose two *created* times differ by more than 2 seconds, in either direction.
 
 **What a difference means:** the two values differ. Extracting an archive, installing software, and
 copying or synchronising with a tool that keeps times all cause it. So does deliberate change. The
-`$MFT` alone does not tell them apart.
+`$MFT` alone does not tell them apart. **No difference** does not rule out a change either: a rename or
+move afterwards can remove it.
 
 | Shown | |
 |---|---|

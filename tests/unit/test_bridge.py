@@ -333,6 +333,12 @@ def test_mft_results_become_artifacts(mft_document):
     assert issue["CORROBORA_PARSER"].startswith("ntfs-mft")
 
 
+def test_repeated_runs_are_counted_like_the_first(mft_document):
+    kinds = [bridge.counted_as(kind[0]) for kind, _ in bridge.result_items(mft_document, "x")]
+    assert kinds == [None, None, "records", "records", "issues"]
+    assert bridge.counted_as(bridge.RECORD_TYPE[0]) == "records"
+
+
 def test_every_result_category_has_a_description():
     from corrobora_engine.parsers import mft as parser
 

@@ -534,6 +534,19 @@ def issue_attributes(parser, code, message, severity, sha256, offset=None, lengt
     return _with_key("issue", attributes)
 
 
+def counted_as(type_name):
+    """What an artifact counts as in the closing message. None: summaries and bursts.
+
+    New artifacts and those already in the case use the same rule, so that the
+    totals of a repeated run agree with the first one.
+    """
+    if type_name == ISSUE_TYPE[0]:
+        return "issues"
+    if type_name in (MFT_SUMMARY_TYPE[0], MFT_BURST_TYPE[0]):
+        return None
+    return "records"
+
+
 def result_items(document, allocation):
     """Yield (artifact type, attributes) for the summary, bursts, records and issues."""
     parser = document["parser"]["name"]

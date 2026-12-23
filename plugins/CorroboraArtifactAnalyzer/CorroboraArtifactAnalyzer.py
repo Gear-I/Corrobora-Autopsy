@@ -149,7 +149,8 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         base = File(case.getTempDirectory(), "CorroboraArtifactAnalyzer")
         Files.createDirectories(base.toPath())
 
-        counts = {"added": 0, "existing": 0, "issues": 0, "failed": 0}
+        counts = {"new records": 0, "old records": 0, "new issues": 0, "old issues": 0,
+                  "failed": 0}
         progressBar.switchToDeterminate(max(1, len(files)))
         for number, item in enumerate(files):
             self._check_cancelled()
@@ -311,18 +312,18 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
                 if type_name not in existing:
                     existing[type_name] = self._existing_keys(item, artifact_type)
                 key = attributes[0][1]
+                counted = bridge.counted_as(type_name)
                 if key in existing[type_name]:
-                    counts["existing"] += 1
+                    if counted:
+                        counts["old " + counted] += 1
                     continue
                 values = ArrayList()
                 for name, value in attributes:
                     values.add(self._attribute(name, value))
                 added.add(item.newDataArtifact(artifact_type, values))
                 existing[type_name].add(key)
-                if type_name == bridge.ISSUE_TYPE[0]:
-                    counts["issues"] += 1
-                elif type_name not in (bridge.MFT_SUMMARY_TYPE[0], bridge.MFT_BURST_TYPE[0]):
-                    counts["added"] += 1
+                if counted:
+                    counts["new " + counted] += 1
         finally:
             if not added.isEmpty():
                 self.blackboard.postArtifacts(
@@ -359,12 +360,12 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
     # Reporting --------------------------------------------------------------
 
     def _summarize(self, file_count, skipped, counts):
-        details = ("Files examined: %d. Records added: %d. Already in the case: %d. "
-                   "Processing issues added: %d. Files not processed: %d. "
-                   "Files skipped at the configured limit: %d."
-                   % (file_count, counts["added"], counts["existing"], counts["issues"],
-                      counts["failed"], skipped))
-        problems = counts["failed"] or counts["issues"] or skipped
+        details = ("Files examined: %d. Records added: %d. Records already in the case: %d. "
+                   "Processing issues added: %d. Processing issues already in the case: %d. "
+                   "Files not processed: %d. Files skipped at the configured limit: %d."
+                   % (file_count, counts["new records"], counts["old records"],
+                      counts["new issues"], counts["old issues"], counts["failed"], skipped))
+        problems = counts["failed"] or counts["new issues"] or skipped
         self.logger.log(Level.WARNING if problems else Level.INFO, details)
         kind = IngestMessage.MessageType.WARNING if problems else IngestMessage.MessageType.INFO
         self._message(kind, "Finished" + (" with problems" if problems else ""), details)

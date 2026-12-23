@@ -19,12 +19,16 @@ CI covers levels 1 and 2. It never installs or runs Autopsy.
 
 | Check | Setup | Result |
 |---|---|---|
-| 190 tests: all except the six Jython and Autopsy tests | Windows 11, Python 3.12 | 187 passed, 3 skipped |
+| 193 tests: all except the six Jython and Autopsy tests | Windows 11, Python 3.12 | 190 passed, 3 skipped |
 | The six Jython and Autopsy tests | Windows, classes of Autopsy 4.23.1 | Passed |
-| All 196 tests | Kali Linux (WSL 2), Python 3.14 | 191 passed, 5 skipped |
+| All 199 tests | Kali Linux (WSL 2), Python 3.14 | 194 passed, 5 skipped |
 | Command-line and regression tests with the native engine | Windows and Linux | 21 passed on each |
 | Every `$MFT` record compared with `istat` 4.15.0 | NTFS test image, Linux | 108 base records, no difference |
 | Full ingest of that image as E01 and as raw image, each twice | Autopsy 4.23.1, Windows, command line | Passed |
+
+The full ingests and the runs on the real disk below were done before two later corrections: where damage
+in a continuation record is reported, and the totals in the closing message of a repeated run. They
+have not been repeated since.
 
 ### One real Windows disk
 

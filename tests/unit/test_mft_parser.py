@@ -179,6 +179,22 @@ def test_damaged_extension_record_is_reported_once_and_marks_the_file(parse):
     assert record.recovery_status == "damaged"
 
 
+@pytest.mark.parametrize("base_exists", [True, False])
+def test_malformed_name_in_an_extension_record_is_reported_where_it_is(parse, base_exists):
+    base = mft.record(6, mft.standard(EARLY), mft.file_name("near.txt", ROOT))
+    # The declared content is too short for a $FILE_NAME. The sector check values stay valid.
+    bad = bytearray(mft.record(8, mft.file_name("far.txt", ROOT), base=mft.reference(6, 1)))
+    bad[56 + 16 : 56 + 20] = (10).to_bytes(4, "little")
+    outcome = parse({6: base, 8: bytes(bad)} if base_exists else {8: bytes(bad)})
+    places = {issue.code: issue.byte_offset for issue in outcome.issues}
+    expected = {"mft_attribute_invalid": 8 * mft.SIZE}
+    if base_exists:
+        expected["mft_extension_damaged"] = 6 * mft.SIZE
+        assert outcome.records[0].recovery_status == "damaged"
+    assert places == expected
+    assert len(outcome.issues) == len(expected)
+
+
 def test_missing_and_stale_extension_records(parse):
     base = mft.record(6, mft.standard(EARLY), mft.attribute_list(), sequence=5)
     stale = mft.record(7, mft.file_name("old.txt", ROOT), base=mft.reference(6, 3))

@@ -328,7 +328,15 @@ class _Table:
             if extension is None:
                 continue
             entry.names += extension.names
-            entry.problems += extension.problems
+            if extension.problems:
+                # Reported with their position when that record's turn comes.
+                entry.problems.append(
+                    (
+                        "mft_extension_damaged",
+                        f"Its continuation in record {number} is partly damaged. "
+                        "Names can be missing.",
+                    )
+                )
 
     def path(self, name: _FileName) -> tuple[str, str]:
         """Build the full path from the parent records, and say how reliable it is."""
@@ -455,7 +463,7 @@ def _difference_text(ticks: int) -> str:
 
 class MftParser(ArtifactParser):
     name = "ntfs-mft"
-    version = "1.1.0"
+    version = "1.1.1"
     artifact_type = "ntfs_mft_created_time_difference"
     description = (
         "NTFS $MFT: files whose created time differs between $STANDARD_INFORMATION and $FILE_NAME."
@@ -577,13 +585,13 @@ class MftParser(ArtifactParser):
             return "damaged"
         if entry is None:
             return "never_used"
+        if not entry.base:
+            table.merge_extensions(entry)
+        for code, message in entry.problems:
+            issues.add(Severity.ERROR, code, message, offset, size, number)
         if entry.base:
             # Its attributes are read together with the base record.
             return "extension_record"
-
-        table.merge_extensions(entry)
-        for code, message in entry.problems:
-            issues.add(Severity.ERROR, code, message, offset, size, number)
 
         if entry.standard is None:
             return "no_standard_information"

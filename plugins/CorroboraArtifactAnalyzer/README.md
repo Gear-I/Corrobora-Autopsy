@@ -2,7 +2,7 @@
 
 An Autopsy ingest module. It lists the files whose created time differs between
 `$STANDARD_INFORMATION` and `$FILE_NAME` in the NTFS `$MFT`. **A difference is an observation, not a
-sign of manipulation. Tested on synthetic data only, and not for casework.**
+sign of manipulation. Checked on synthetic data and one real Windows disk only. Not for casework.**
 
 - Installation: `INSTALLATION.md`
 - Tested systems: `COMPATIBILITY.md`

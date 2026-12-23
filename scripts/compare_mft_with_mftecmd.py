@@ -140,6 +140,9 @@ def main() -> int:
                     differs(f"path, file {state}", number)
                 else:
                     counts["paths equal"] += 1
+            for row in rows:  # names of this record that only MFTECmd found
+                if (row["sequence"], row["SI times"]) == (entry.sequence, standard):
+                    row.setdefault("position", number)
 
         for number, rows in left.items():
             for _ in rows:
@@ -148,7 +151,7 @@ def main() -> int:
         mft._group = group
         mft.MftParser().parse(source, Limits(max_records=1), Options())
 
-    # By the parser's position. A row without a match has only its number, and is reported above.
+    # By the parser's position. A row that fits no record has only its number; it is reported above.
     expected = {
         row.get("position", number)
         for number, rows in theirs.items()

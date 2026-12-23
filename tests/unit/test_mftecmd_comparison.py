@@ -87,6 +87,14 @@ def test_another_created_time_is_one_mismatch(compare):
     assert mismatches[0].startswith("MISMATCH 1  SI times")
 
 
+def test_another_name_for_a_record_at_another_position_is_one_mismatch(compare):
+    rows = [row(40, "a.txt", EARLY), row(40, "b.txt", EARLY)]
+    code, mismatches = compare({8: record(40, "a.txt")}, rows)
+    assert code == 1
+    assert len(mismatches) == 1
+    assert mismatches[0].startswith("MISMATCH 1  name only in MFTECmd")
+
+
 def test_every_name_of_a_damaged_record_is_counted(compare):
     torn = bytearray(record(8, "a.txt", "b.txt", standard=mft.SAME))
     torn[1023] ^= 0x55

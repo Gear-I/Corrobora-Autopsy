@@ -36,8 +36,9 @@ tried with this plugin:
 | Raw image (`.dd`) with an ext4 file system | Tested |
 | E01 with an NTFS file system | Tested |
 | Raw image with an NTFS file system | Tested |
-| VHD, VHDX, VMDK | Untested |
-| NTFS written by Windows | Read from one real E01 image. The times matched those of MFTECmd |
+| Fixed VHD with an NTFS file system | Tested in command-line mode |
+| Dynamic VHD, VHDX, VMDK | Untested |
+| NTFS written by Windows | Read from one real E01 image and two small test disks (Windows 11, fixed VHD). The times matched those of MFTECmd |
 | FAT, exFAT, APFS and other file systems | Untested |
 | Local disks | Untested |
 

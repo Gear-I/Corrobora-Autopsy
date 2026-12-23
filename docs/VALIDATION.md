@@ -145,6 +145,75 @@ nothing false. It does not show more than that:
 - Autopsy reported non-critical errors while adding the image. They were not examined, so its list of
   files may be incomplete.
 
+## The Windows test disk
+
+`scripts/make_windows_ntfs_test.ps1` shows which everyday actions make the created times differ when
+Windows itself writes the disk. It creates a 128 MB virtual disk, does up to 38 logged actions on it
+(create, copy, move, rename, unpack, change times, delete and others) and detaches it. 7-Zip and
+Git's `unzip.exe` are used if they are installed; otherwise the log says they were skipped. It needs
+Windows PowerShell as administrator, a new output folder and about two minutes:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\make_windows_ntfs_test.ps1 -OutFolder C:\ntfs-test
+```
+
+The checker needs no administrator rights and changes nothing:
+
+```
+python scripts/check_windows_ntfs_test.py C:\ntfs-test
+```
+
+It checks that the times in the `$MFT` are the ones Windows reported, that new files get a
+`$FILE_NAME` time from the moment of the action, and that the parser lists exactly the files whose
+times differ. Its table then shows what each action did. The table is an observation for that
+Windows build, not a rule for every version.
+
+To check the way through Autopsy too, close Autopsy and run:
+
+```
+python scripts/verify_in_autopsy.py --autopsy <autopsy64.exe> --work <new folder> --image C:\ntfs-test\test.vhd --windows-disk
+```
+
+This compares the plugin's results with the parser's own reading of the disk. The two comparisons
+below check the parser itself.
+
+### Results, 23 December 2026
+
+Windows 11 Home, build 26300.10251. Two disks, made by the developer on one computer. The second one
+adds `xcopy`, a move with Explorer, 7-Zip 26.02 and Git's `unzip.exe`.
+
+| Check | Disk 1, 31 actions | Disk 2, 38 actions |
+|---|---|---|
+| The checker above | All passed | All passed |
+| Differing files listed | 10 | 13 |
+| Every name and time compared with MFTECmd 2026.11.1 | 124 names, 992 times, no difference | 143 names, 1,144 times, no difference |
+| Every base record compared with `istat` 4.15.0 | 97, no difference | 116, no difference |
+| Autopsy 4.23.1, command line, ingest run twice | All 10 files, no duplicates, disk unchanged | All 13 files, no duplicates, disk unchanged |
+
+`istat` shows the date 1970-01-01 00:00:00 as not set. The files unpacked by `tar.exe` have it as access
+time. The bytes and MFTECmd confirm the parser's value.
+
+What the actions did to the created times. Actions done on both disks had the same effect:
+
+| Effect | Actions |
+|---|---|
+| **Large difference, without deliberate change** | `robocopy` with default options; moving a file from another disk with Explorer; unpacking a ZIP with Explorer; unpacking a 7z archive that stores created times with 7-Zip |
+| Less than 1 second, within the tolerance | Unpacking a ZIP with `tar.exe` |
+| No difference | Create, edit, overwrite, save by replacing, delete and create again; copy with `cmd`, `Copy-Item`, `xcopy` or Explorer; move from another disk with .NET `File.Move`; move or rename an unchanged file; unpack a ZIP with `Expand-Archive`, 7-Zip or Git's `unzip.exe`; unpack a 7z archive made with default options; `expand.exe` |
+| Difference, after a deliberate change of the created time | File, folder, file with hard links, deleted file |
+| **No difference in spite of a deliberate change** | Renaming the file, or moving it on the same disk, *after* the change |
+
+In the last case Windows wrote the changed time to `$FILE_NAME` too. A hard link added after the change
+also got the changed time, while the first name still showed the difference.
+
+Limits:
+
+- One Windows 11 build. Windows 10 has not been tested.
+- 7-Zip was run from the command line, not from its window. The archives held no created times, except
+  where the table says so.
+- No installer, synchronisation, backup or cloud program was used.
+- The disks are new and small. They say nothing about old, large or damaged volumes.
+
 ## Repeat the full ingest check
 
 Close Autopsy first. Allow 5 to 10 minutes. An Autopsy window opens several

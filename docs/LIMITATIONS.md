@@ -15,8 +15,12 @@
 
 ## `$MFT`
 
-- **A difference is not a sign of manipulation.** Extracting archives, installers, and copy or
+- **A difference is not a sign of manipulation.** Moving files from another disk with Explorer,
+  extracting archives, installers, and copy or
   synchronisation tools cause it too. No difference does not show that a time is genuine.
+- **A renamed or moved file can hide a changed time.** On the Windows 11 test disk, renaming a file or
+  moving it on the same disk after its created time was changed removed the difference. The plugin
+  does not list such a file ([VALIDATION.md](VALIDATION.md#the-windows-test-disk)).
 - Only the *created* times are compared, with a tolerance of 2 seconds. The other times are shown.
   Windows rarely updates them in `$FILE_NAME`, so a difference there is normal.
 - At most `max_records` results are listed, those from the smallest bursts first. A Windows system

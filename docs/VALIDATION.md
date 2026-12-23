@@ -1,7 +1,7 @@
 # Validation
 
-**Status: tested with synthetic data. Run once on a real disk image, where it had no file to read.**
-The parser reads an invented format, so no result here says anything about a real forensic artifact.
+**Status: the `$MFT` parser has been checked on synthetic data, and on one real Windows disk against
+MFTECmd, without a difference. No independent examiner has tested it. Not for casework.**
 
 ## What each level shows
 
@@ -11,9 +11,83 @@ The parser reads an invented format, so no result here says anything about a rea
 | 2. Automated tests on synthetic data | The logic works on known input | Yes |
 | 3. Plugin run in an installed Autopsy, synthetic data | The integration works in that setup | Yes, in command-line mode |
 | 4. Manual checks in the Autopsy window | Selection, progress, cancellation, display | **Started.** See [below](#manual-checks-still-to-do) |
-| 5. Run on real data by an examiner | Behaviour on real evidence | **Only that it starts and finishes.** It has parsed no real data |
+| 5. Run on real data by an examiner | Behaviour on real evidence | **Started.** One disk, by the developer. See [below](#one-real-windows-disk) |
 
 CI covers levels 1 and 2. It never installs or runs Autopsy.
+
+## Results for v0.3.0, 22 December 2026
+
+| Check | Setup | Result |
+|---|---|---|
+| 190 tests: all except the six Jython and Autopsy tests | Windows 11, Python 3.12 | 187 passed, 3 skipped |
+| The six Jython and Autopsy tests | Windows, classes of Autopsy 4.23.1 | Passed |
+| All 196 tests | Kali Linux (WSL 2), Python 3.14 | 191 passed, 5 skipped |
+| Command-line and regression tests with the native engine | Windows and Linux | 21 passed on each |
+| Every `$MFT` record compared with `istat` 4.15.0 | NTFS test image, Linux | 108 base records, no difference |
+| Full ingest of that image as E01 and as raw image, each twice | Autopsy 4.23.1, Windows, command line | Passed |
+
+### One real Windows disk
+
+The developer's own test image, about 800,000 `$MFT` records. Only counts were looked at.
+
+| Check | Result |
+|---|---|
+| v0.2.0 in the Autopsy window | Finished. More than 111,000 files differ, 5,000 results listed, no damaged record reported |
+| Same `$MFT` read directly from the image | Same SHA-256 and same counts as in Autopsy |
+| v0.3.0 engine on that `$MFT` | 131 bursts. The ten largest hold 94 % of the files |
+| v0.3.0 in the Autopsy window | Finished. 131 burst entries, 5,000 results, 2 summaries (one per NTFS partition), 1 processing issue |
+| Pauses of 5, 20 and 60 minutes instead of 10 | At least 93 % of the first 4,000 files are the same. With 1 minute or 6 hours it is 69 to 76 % |
+| Largest burst, about 81,000 files, listed in steps of 5,000 results | Every file reached, in 19 steps |
+| Every file name compared with MFTECmd 2026.11.1 | 839,297 names and all 8 times of each: **no difference** |
+| Files that differ by more than 2 seconds, worked out from MFTECmd's times | The same 111,105 files |
+| Paths | 684,959 equal. The other 154,338 are unknown to both tools, because a parent folder's record was reused |
+
+The comparison also covers name, parent, sequence number, folder and deleted state:
+
+```
+MFTECmd.exe -f <$MFT> --csv <folder> --csvf mft.csv --at
+python scripts/compare_mft_with_mftecmd.py --mft <$MFT> --csv <folder>/mft.csv
+```
+
+This shows that two separately written tools read this `$MFT` the same way. It does **not** show how
+Windows sets the times, why they differ, or how the parser behaves on other disks. This `$MFT` had no
+damaged records.
+
+## Results for v0.2.0, 22 December 2026
+
+| Check | Setup | Result |
+|---|---|---|
+| 166 tests: all except the six Jython and Autopsy tests | Windows 11, Python 3.12 | 163 passed, 3 skipped |
+| The six Jython and Autopsy tests | Windows, classes of Autopsy 4.23.1 | Passed |
+| All 172 tests | Kali Linux (WSL 2), Python 3.14 | 167 passed, 5 skipped |
+| Command-line and regression tests with the native engine | Windows and Linux | 21 passed on each |
+| Every `$MFT` record compared with `istat` 4.15.0 | NTFS test image, Linux | 108 base records, no difference |
+| Reported files compared with the log of changes | Same image | 8 of 8 files, exact to 100 ns |
+| Full ingest of that image as E01 and as raw image, each twice | Autopsy 4.23.1, Windows, command line | Passed |
+| 600,000 synthetic records | Windows | About one minute |
+
+The skipped tests are explained under v0.1.0 below.
+
+### The NTFS test image
+
+`scripts/make_ntfs_image.py` creates files with `ntfs-3g`, logs every action, and then changes the
+created time of nine files directly in the image. One change is within the tolerance and must not be
+reported. The image has a deleted file, a name outside the Latin alphabet, six nested folders, and
+a file with 31 names, most of them in extension records.
+
+```
+python3 scripts/compare_mft_with_istat.py --image mft-test.img --actions actions.json
+python scripts/verify_in_autopsy.py --autopsy <autopsy64.exe> --work <new folder> \
+    --image mft-test.img --mft-actions actions.json
+```
+
+**What this does not show:**
+
+- `ntfs-3g` wrote the volume, not Windows. How Windows sets these times was not tested.
+- The comparison uses the times of only one name per file from `istat`. For the file with 31 names,
+  one of ours had to match.
+- Damaged records were tested only with made-up damage, and not compared with another tool.
+- The Autopsy window has not been used with this version.
 
 ## Results for v0.1.0, 21 and 22 December 2026
 
@@ -109,6 +183,7 @@ that it posts a summary. No step below has been completed as written.
 | 10 | Generate an HTML report | The records are included and still marked synthetic |
 | 11 | Repeat 2 to 6 with E01 and VHDX images | Same results. Then update [COMPATIBILITY.md](COMPATIBILITY.md) |
 | 12 | Repeat 1 to 8 on Linux | Same results |
+| 13 | Add an NTFS image and open a *Created Time Difference* | Times, path and difference are readable. The file at that path shows the same `$STANDARD_INFORMATION` times in Autopsy |
 
 ## Before any claim about real artifacts
 

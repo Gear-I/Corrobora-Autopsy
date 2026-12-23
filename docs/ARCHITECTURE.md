@@ -31,9 +31,9 @@ For each matching file, the plugin:
 | **One validator file for both sides** | The plugin and the engine cannot drift apart. Tests compare it with the `jsonschema` package |
 | **Evidence names go into `request.json`** | Never on a command line or in a file name |
 | **Problems become artifacts too** | Log lines and pop-up messages get lost. "Corrobora Processing Issue" stays in the case |
-| **No `TSK_DATETIME` in v0.1.0** | It would put invented times into the case timeline, and it has only whole-second precision |
+| **No `TSK_DATETIME`** | It has only whole-second precision, and Autopsy already puts the `$STANDARD_INFORMATION` times into the timeline |
 
-## JSON contract, version 1.0.0
+## JSON contract, version 1.2.0
 
 Schemas: [request](../src/corrobora_engine/schemas/request.schema.json),
 [result](../src/corrobora_engine/schemas/result.schema.json).
@@ -42,6 +42,10 @@ Schemas: [request](../src/corrobora_engine/schemas/request.schema.json),
 - Output is ASCII JSON with sorted keys and no run time or machine name, so the same input gives
   the same bytes. `request_id` is the one value that changes per run in Autopsy.
 - Duplicate keys, `NaN`, deep nesting, oversized documents and unknown properties are rejected.
+- A parser that selects records states how many it examined and what became of each
+  (`records_by_result`). The counts have to add up.
+- `bursts` groups the selected records by time, and also has to account for all of them. `options`
+  repeats the settings that decided what is listed.
 - `result_rule_errors()` checks what a schema cannot: byte ranges inside the file, raw bytes that
   match their length, a status that matches the issues, and so on.
 

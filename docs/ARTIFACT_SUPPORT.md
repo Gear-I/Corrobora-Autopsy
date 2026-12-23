@@ -2,10 +2,60 @@
 
 | Artifact | Status | Validation |
 |---|---|---|
+| NTFS `$MFT`: created times | Implemented | Synthetic data, and `istat` on a small test image. One real Windows disk against MFTECmd, no difference |
 | Synthetic demonstration records (`*.crbdemo`) | Implemented. **Not a real artifact** | Synthetic data only |
-| Real forensic artifacts | None | None |
 
-The first real artifact is proposed in [ARTIFACT_SELECTION.md](ARTIFACT_SELECTION.md).
+## NTFS `$MFT`
+
+Windows keeps two sets of times per file: `$STANDARD_INFORMATION` (SI), which programs can change, and
+`$FILE_NAME` (FN), which Windows sets itself. The plugin lists each file name whose two *created* times
+differ by more than 2 seconds, in either direction.
+
+**What a difference means:** the two values differ. Extracting an archive, installing software, and
+copying or synchronising with a tool that keeps times all cause it. So does deliberate change. The
+`$MFT` alone does not tell them apart.
+
+| Shown | |
+|---|---|
+| Difference | In words, in whole seconds (SI minus FN), and exact in the field details |
+| Times | All four of each set, in UTC, at 100 ns |
+| File | Name, path, record and sequence number, folder, deleted, hard links |
+| Position | Of every value in the `$MFT` file ([PROVENANCE.md](PROVENANCE.md)) |
+
+Every record is counted once in *Corrobora $MFT Summary*: reported, within the tolerance, left out
+because of the limit, outside the time range, no created time, no name, no `$STANDARD_INFORMATION`, continuation of another
+record, never used, or damaged.
+
+### Bursts
+
+A Windows disk can have more than 100,000 differences, mostly from setup, updates and installed
+software. Differing files are therefore grouped by their FN created time. A pause of more than 10
+minutes to the next file starts a new burst. A file with several names is placed by the earliest of
+the FN created times that differ.
+
+- *Corrobora $MFT Burst of Differences* has one entry per burst: start, end, number of files, and how
+  many of them are listed.
+- Files from the smallest bursts are listed first, up to `max_records`.
+
+**This is an order for reading, not a measure of suspicion.** A changed file can be part of a large
+burst, and FN times can be changed too. The bursts are calculated, and the 10 minutes are a choice of
+this project, not a property of NTFS.
+
+### Listing one burst completely
+
+1. Copy *Burst Start* and *Burst End* from its entry.
+2. Close Autopsy. Put them into `config/plugin.json` in the plugin folder:
+
+   ```json
+   "mft_created_from": "2024-01-31T13:45:00.1234567Z",
+   "mft_created_to": "2024-01-31T13:52:10.7654321Z"
+   ```
+3. Start Autopsy and run the module again. Only files in that range are listed, in order of time.
+4. If the limit is reached, *Corrobora Processing Issue* gives the start time for the next run. Files
+   already in the case are not added again.
+5. Set both back to `null` afterwards.
+
+Short DOS names are ignored if the file has a long name. Names stored in extension records are read.
 
 ## The demonstration format
 
@@ -27,8 +77,11 @@ records that can be damaged.
 
 | Type | Display name |
 |---|---|
+| `CORROBORA_MFT_CREATED_DIFFERENCE` | Corrobora $MFT Created Time Difference |
+| `CORROBORA_MFT_BURST` | Corrobora $MFT Burst of Differences |
+| `CORROBORA_MFT_SUMMARY` | Corrobora $MFT Summary |
 | `CORROBORA_SYNTHETIC_DEMO` | Corrobora SYNTHETIC Demo Record (Not Evidence) |
 | `CORROBORA_PROCESSING_ISSUE` | Corrobora Processing Issue |
 
-Both are custom types: no standard type means "synthetic" or "processing problem". The standard
+All are custom types: no standard type has these meanings. The standard
 `TSK_COMMENT` attribute is used for the notice and the message.

@@ -1,15 +1,39 @@
-# Known limitations (v0.1.0, Pre-Alpha)
+# Known limitations (v0.3.0, Pre-Alpha)
 
-**Not for casework.** This version parses no real forensic artifact.
+**Not for casework.** The `$MFT` parser has been checked on synthetic data and on one real disk only.
 
 ## Scope
 
-- The only parser reads an invented format (`*.crbdemo`). Its records are synthetic and labelled so.
-- Files are found by name, then checked by content. A renamed file is not found.
+- Two parsers: NTFS `$MFT`, and an invented format (`*.crbdemo`) whose records are synthetic and
+  labelled so.
+- Files are found by name, then checked by content. A renamed file is not found. The name `$MFT` has
+  to match exactly.
 - Files that Autopsy extracts from archives, or carves, during the same ingest may be missed.
   Run the module again afterwards.
-- Parsing stops at the first record whose boundaries cannot be trusted. The rest is reported as
-  not parsed. Nothing is carved.
+- Demo files: parsing stops at the first record whose boundaries cannot be trusted. The rest is
+  reported as not parsed. Nothing is carved.
+
+## `$MFT`
+
+- **A difference is not a sign of manipulation.** Extracting archives, installers, and copy or
+  synchronisation tools cause it too. No difference does not show that a time is genuine.
+- Only the *created* times are compared, with a tolerance of 2 seconds. The other times are shown.
+  Windows rarely updates them in `$FILE_NAME`, so a difference there is normal.
+- At most `max_records` results are listed, those from the smallest bursts first. A Windows system
+  disk can have 20 times more. The number left out is always stated, and a
+  time range lists the rest in several runs.
+- **The order is for reading, not a measure of suspicion.** A changed file can be part of a large
+  burst.
+- Bursts depend on the `$FILE_NAME` times, which can be changed or carried over, and on
+  `mft_burst_gap_seconds`, which is a choice. Other pauses were compared on one real disk only.
+- At most 5,000 burst entries are added. If there are more, the smallest are left out and counted.
+- Changing the pause and running again adds a second set of results next to the first.
+- For a deleted file, the path uses the folders as they are now. An unknown parent is shown as
+  `(unknown)`.
+- A damaged record is reported and left out. If the first record is damaged, the whole file is refused.
+- `$MFTMirr`, `$LogFile`, `$UsnJrnl` and shadow copies are not used.
+- The results are attached to the `$MFT` file, not to the file they describe.
+- A temporary copy of the `$MFT` needs free space on the case drive, often 1 GB or more.
 
 ## In Autopsy
 
@@ -21,6 +45,8 @@
 - The times are text attributes, so they do not appear in the timeline.
 - Temporary copies of evidence files exist while the engine runs. They are deleted, not wiped. If
   Autopsy is killed, `Temp/CorroboraArtifactAnalyzer` in the case folder can still hold one.
+- Cancelling does not interrupt the check of a finished result. With thousands of results that takes a
+  minute or more.
 - Autopsy must be restarted after a plugin update.
 
 ## Default limits
@@ -29,12 +55,14 @@ Set in `config/plugin.json`. Reaching a limit is always reported.
 
 | Setting | Default |
 |---|---|
-| `engine_timeout_seconds` | 300 per file |
+| `engine_timeout_seconds` | 1,800 per file |
 | `max_files_per_data_source` | 1,000 |
-| `max_input_bytes` | 256 MiB |
+| `max_input_bytes` | 4 GiB |
 | `max_records` | 5,000 per file |
 | `max_record_bytes` | 4,096 |
-| `max_result_bytes` | 64 MiB |
+| `max_result_bytes` | 128 MiB |
+| `mft_burst_gap_seconds` | 600 |
+| `mft_created_from`, `mft_created_to` | `null`: no time range |
 
 ## Validation
 

@@ -27,6 +27,7 @@ from corrobora_engine.schemas import (
 from corrobora_engine.utilities import diagnostics
 from corrobora_engine.utilities.errors import EngineError, ExitCode
 from corrobora_engine.utilities.limits import Limits
+from corrobora_engine.utilities.options import Options
 
 _LOG = logging.getLogger("corrobora_engine.cli")
 _MAX_REQUEST_BYTES = 1024 * 1024
@@ -76,6 +77,7 @@ def _result(
     status: str,
     request_id: str | None,
     parser: ArtifactParser | None,
+    options: Options | None,
     source: dict[str, Any] | None,
     outcome: ParseOutcome,
 ) -> dict[str, Any]:
@@ -86,6 +88,7 @@ def _result(
         "engine": _ENGINE,
         "status": status,
         "parser": parser.describe() if parser else None,
+        "options": options.to_dict() if options and parser and parser.uses_options else None,
         "source": source,
         "records": [record.to_dict() for record in outcome.records],
         "issues": [issue.to_dict() for issue in outcome.issues],
@@ -93,7 +96,14 @@ def _result(
             "records_declared": outcome.records_declared,
             "records_returned": len(outcome.records),
             "bytes_not_parsed": outcome.bytes_not_parsed,
+            "records_examined": outcome.records_examined,
+            "records_by_result": (
+                None
+                if outcome.records_by_result is None
+                else [{"result": name, "count": n} for name, n in outcome.records_by_result]
+            ),
         },
+        "bursts": outcome.bursts.to_dict() if outcome.bursts else None,
         "limitations": list(parser.limitations) if parser else [],
     }
 
@@ -117,6 +127,7 @@ def _load_request(path: Path) -> dict[str, Any]:
 def _command_analyze(args: argparse.Namespace) -> ExitCode:
     request_id: str | None = None
     parser: ArtifactParser | None = None
+    options: Options | None = None
     source: dict[str, Any] | None = None
     try:
         if args.request is not None:
@@ -124,6 +135,7 @@ def _command_analyze(args: argparse.Namespace) -> ExitCode:
             request_id = request["request_id"]
             limits = Limits(**request["limits"])
             parser = get_parser(request["parser"])
+            options = Options(**request["options"])
             path = Path(request["input_path"])
             description = SourceDescription(**request["source"])
         else:
@@ -133,19 +145,25 @@ def _command_analyze(args: argparse.Namespace) -> ExitCode:
                 )
             limits = Limits()
             parser = get_parser(args.parser)
+            options = Options(
+                burst_gap_seconds=args.burst_gap_seconds,
+                created_from=args.created_from,
+                created_to=args.created_to,
+            )
             path = args.input
             description = SourceDescription(original_name=path.name)
 
         with SourceFile(path, limits.max_input_bytes) as source_file:
             verification = source_file.verify_expected(description.expected_sha256)
             source = source_file.to_dict(description, verification)
-            outcome = parser.parse(source_file, limits)
+            outcome = parser.parse(source_file, limits, options)
             source_file.verify_unchanged()
 
         document = _result(
             status="partial" if outcome.issues else "complete",
             request_id=request_id,
             parser=parser,
+            options=options,
             source=source,
             outcome=outcome,
         )
@@ -191,6 +209,7 @@ def _command_analyze(args: argparse.Namespace) -> ExitCode:
                 status="failed",
                 request_id=request_id,
                 parser=parser,
+                options=options,
                 source=source,
                 outcome=ParseOutcome(issues=[issue], bytes_not_parsed=unparsed),
             )
@@ -257,6 +276,15 @@ def _build_parser() -> argparse.ArgumentParser:
     given.add_argument("--request", type=Path, help="JSON request, as written by the plugin")
     given.add_argument("--input", type=Path, help="file to parse; needs --parser")
     analyze.add_argument("--parser", help="parser name, see list-parsers")
+    listing_options = analyze.add_argument_group("options of ntfs-mft, only with --input")
+    listing_options.add_argument(
+        "--burst-gap-seconds",
+        type=int,
+        default=Options().burst_gap_seconds,
+        help="longest pause within one burst (default: %(default)s)",
+    )
+    listing_options.add_argument("--created-from", help="list only files from this UTC time on")
+    listing_options.add_argument("--created-to", help="list only files up to this UTC time")
     analyze.set_defaults(run=_command_analyze)
 
     validate = commands.add_parser("validate", help="check a result document")

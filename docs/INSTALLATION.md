@@ -10,7 +10,7 @@ You do not need to install Python.
 1. If you were given a `SHA256SUMS.txt`, check the ZIP:
 
    ```powershell
-   Get-FileHash .\Corrobora-Autopsy-v0.1.0-Windows-x64.zip -Algorithm SHA256
+   Get-FileHash .\Corrobora-Autopsy-v0.3.0-Windows-x64.zip -Algorithm SHA256
    ```
 
    On Linux: `sha256sum --check --ignore-missing SHA256SUMS.txt`
@@ -28,6 +28,10 @@ Use the menu to find the folder. Its location differs between releases: the inst
 1. Add a data source, or right-click one and choose **Run Ingest Modules**.
 2. Select **Corrobora Artifact Analyzer** and start.
 3. Results are under **Data Artifacts**:
+   - *Corrobora $MFT Created Time Difference*: one entry per file name that differs. Sort by
+     *Created Time Difference (s, SI minus FN)*
+   - *Corrobora $MFT Burst of Differences*: groups of files created close together. Start here
+   - *Corrobora $MFT Summary*: what became of every record
    - *Corrobora SYNTHETIC Demo Record (Not Evidence)*
    - *Corrobora Processing Issue*
 

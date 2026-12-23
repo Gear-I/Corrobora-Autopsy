@@ -24,7 +24,7 @@ An offset is never estimated. If a library does not expose it, it stays `null`.
 
 A `source_file` offset is **not** a disk offset. Files can be fragmented, sparse or compressed.
 
-## How each field is derived (v0.1.0)
+## How each field is derived
 
 | Field | Origin |
 |---|---|
@@ -38,7 +38,17 @@ A `source_file` offset is **not** a disk offset. Files can be fragmented, sparse
 | Normalized timestamp | Integer arithmetic at 100 ns precision, in UTC |
 | Recovery status | `active`, `recovered`, `damaged` or `not_determined` |
 | Source file allocation | The Sleuth Kit's allocated/unallocated flag |
-| Table, column, registry path, page | Always `null` in v0.1.0. Reserved for later parsers |
+| Table, column, registry path, page | Always `null` so far. Reserved for later parsers |
+
+## `$MFT` values
+
+- Offsets are relative to the `$MFT` file, which can be fragmented on disk.
+- NTFS replaces the last two bytes of every 512-byte sector with a check value and keeps the real
+  bytes at the start of the record. A value that includes such bytes is marked `derived_data`: its
+  raw bytes are the restored ones, and its offset is inside the restored record.
+- The path is put together from several records, so it is `record_level`.
+- The difference is calculated from the two created times, so it is `record_level` too.
+- Bursts are calculated from many records. Each entry states the pause that was used.
 
 ## Checking a value by hand
 

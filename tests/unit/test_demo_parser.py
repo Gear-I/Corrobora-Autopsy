@@ -92,6 +92,7 @@ def test_truncation_at_every_byte_is_reported(tmp_path):
     from corrobora_engine.provenance import SourceFile
     from corrobora_engine.utilities.errors import EngineError
     from corrobora_engine.utilities.limits import Limits
+    from corrobora_engine.utilities.options import Options
 
     data = builder.build(builder.SAMPLE_ITEMS[:2])[0]
     path = tmp_path / "cut.crbdemo"
@@ -100,9 +101,9 @@ def test_truncation_at_every_byte_is_reported(tmp_path):
         with SourceFile(path, 10**6) as source:
             if size < builder.HEADER_SIZE:
                 with pytest.raises(EngineError):
-                    get_parser("synthetic-demo").parse(source, Limits())
+                    get_parser("synthetic-demo").parse(source, Limits(), Options())
             else:
-                assert get_parser("synthetic-demo").parse(source, Limits()).issues
+                assert get_parser("synthetic-demo").parse(source, Limits(), Options()).issues
 
 
 def test_trailing_bytes_are_reported(analyze):

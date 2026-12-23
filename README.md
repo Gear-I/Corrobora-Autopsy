@@ -5,12 +5,16 @@
 Open-source plugins for the [Autopsy](https://www.autopsy.com/) digital forensics platform that
 show where every reported value came from: which file, which bytes, and how they were read.
 
-> **Pre-Alpha (v0.1.0, unreleased).** The first plugin, Corrobora Artifact Analyzer, currently
-> reads **only synthetic demonstration files**. It parses no real forensic artifact and is not
-> suitable for casework.
+> **Pre-Alpha (v0.3.0, unreleased).** The first plugin, Corrobora Artifact Analyzer, compares file
+> times in the NTFS `$MFT`. Its results have been checked on synthetic data and on one real disk. It is
+> not suitable for casework.
 
 ## What works today
 
+- Lists the files whose *created* time differs between `$STANDARD_INFORMATION` and `$FILE_NAME` in
+  the NTFS `$MFT`. It reports the difference and draws no conclusion from it.
+- Groups those files into bursts of activity, so that thousands of differences from one software
+  installation do not hide the rest.
 - An Autopsy ingest module that passes files to a separate, offline processing engine and imports
   the results.
 - Byte offset, length and raw bytes for every value, tied to the source file's SHA-256.
@@ -19,8 +23,7 @@ show where every reported value came from: which file, which bytes, and how they
 
 | | |
 |---|---|
-| Supported artifacts | Synthetic demo records only ([details](docs/ARTIFACT_SUPPORT.md)) |
-| Proposed next | NTFS `$MFT` timestamps, waiting for approval ([report](docs/ARTIFACT_SELECTION.md)) |
+| Supported artifacts | NTFS `$MFT` created times, and synthetic demo records ([details](docs/ARTIFACT_SUPPORT.md)) |
 | Planned | [Roadmap](docs/ROADMAP.md) |
 
 ## Requirements

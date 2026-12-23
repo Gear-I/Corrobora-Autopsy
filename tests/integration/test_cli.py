@@ -2,17 +2,21 @@ import hashlib
 import json
 
 import demo_builder as builder
+import mft_builder as mft
 import pytest
 from conftest import FIXTURES
 
 
 def test_version_help_and_listing(run_engine):
-    assert run_engine("--version").stdout.strip() == b"corrobora-engine 0.1.0"
+    assert run_engine("--version").stdout.strip() == b"corrobora-engine 0.3.0"
     assert run_engine("--help").code == 0
     listing = run_engine("list-parsers")
     assert listing.code == 0
-    assert [parser["name"] for parser in listing.document["parsers"]] == ["synthetic-demo"]
-    assert listing.document["parsers"][0]["synthetic"] is True
+    assert [parser["name"] for parser in listing.document["parsers"]] == [
+        "ntfs-mft",
+        "synthetic-demo",
+    ]
+    assert [parser["synthetic"] for parser in listing.document["parsers"]] == [False, True]
 
 
 def test_inspect(run_engine):
@@ -20,6 +24,28 @@ def test_inspect(run_engine):
     document = run_engine("inspect", path).document
     assert document["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
     assert document["matching_parsers"] == ["synthetic-demo"]
+
+
+def test_mft_from_the_command_line(run_engine, tmp_path):
+    root = mft.reference(5, 5)
+    early = (mft.T0 - mft.DAY, *mft.SAME[1:])
+    path = tmp_path / "$MFT"
+    path.write_bytes(mft.table({6: mft.record(6, mft.standard(early), mft.file_name("a", root))}))
+    assert run_engine("inspect", path).document["matching_parsers"] == ["ntfs-mft"]
+    result = run_engine("analyze", "--parser", "ntfs-mft", "--input", path)
+    assert result.code == 0
+    assert result.document["status"] == "complete"
+    assert result.document["statistics"]["records_examined"] == 7
+    assert result.document["statistics"]["records_returned"] == 1
+    assert result.document["bursts"]["entries"][0]["files"] == 1
+
+    later = ("--created-from", "2100-01-01T00:00:00Z")
+    outside = run_engine("analyze", "--parser", "ntfs-mft", "--input", path, *later)
+    assert outside.document["records"] == []
+    assert outside.document["options"]["created_from"] == later[1]
+    wrong = run_engine("analyze", "--parser", "ntfs-mft", "--input", path, "--created-to", "x")
+    assert wrong.code == 2
+    assert wrong.document["issues"][0]["code"] == "invalid_option"
 
 
 def test_output_is_deterministic_ascii_and_the_only_thing_on_stdout(analyze):
@@ -69,7 +95,7 @@ def test_limits_in_a_request(run_engine, tmp_path, change, code, issue):
     }
     request = {
         "schema": "corrobora-autopsy/request",
-        "schema_version": "1.0.0",
+        "schema_version": "1.2.0",
         "request_id": "r",
         "parser": "synthetic-demo",
         "input_path": str(FIXTURES / "sample.crbdemo"),
@@ -80,6 +106,7 @@ def test_limits_in_a_request(run_engine, tmp_path, change, code, issue):
             "expected_sha256": None,
         },
         "limits": limits,
+        "options": {"burst_gap_seconds": 600, "created_from": None, "created_to": None},
     }
     path = tmp_path / "request.json"
     path.write_text(json.dumps(request), "utf-8")

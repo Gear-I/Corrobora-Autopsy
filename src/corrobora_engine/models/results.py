@@ -173,6 +173,40 @@ class Issue:
         }
 
 
+@dataclass(frozen=True)
+class Burst:
+    """Files whose times follow each other closely. Calculated, not stored in the evidence."""
+
+    first: Timestamp
+    last: Timestamp
+    files: int
+    listed: int
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "first": self.first.to_dict(),
+            "last": self.last.to_dict(),
+            "files": self.files,
+            "listed": self.listed,
+        }
+
+
+@dataclass(frozen=True)
+class Bursts:
+    """All bursts. ``entries`` can be capped; the two totals then say what is missing."""
+
+    entries: tuple[Burst, ...]
+    bursts_omitted: int = 0
+    files_omitted: int = 0
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "entries": [item.to_dict() for item in self.entries],
+            "bursts_omitted": self.bursts_omitted,
+            "files_omitted": self.files_omitted,
+        }
+
+
 @dataclass
 class ParseOutcome:
     """Everything a parser returns: records, problems and accounting."""
@@ -181,3 +215,7 @@ class ParseOutcome:
     issues: list[Issue] = field(default_factory=list)
     records_declared: int | None = None
     bytes_not_parsed: int = 0
+    # For parsers that select records: how many were looked at, and what became of them.
+    records_examined: int | None = None
+    records_by_result: list[tuple[str, int]] | None = None
+    bursts: Bursts | None = None

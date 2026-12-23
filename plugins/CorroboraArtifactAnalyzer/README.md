@@ -1,7 +1,8 @@
-# Corrobora Artifact Analyzer 0.1.0 (Pre-Alpha)
+# Corrobora Artifact Analyzer 0.3.0 (Pre-Alpha)
 
-An Autopsy ingest module. **This version reads only synthetic demonstration files (`*.crbdemo`).
-It parses no real forensic artifact and is not for casework.**
+An Autopsy ingest module. It lists the files whose created time differs between
+`$STANDARD_INFORMATION` and `$FILE_NAME` in the NTFS `$MFT`. **A difference is an observation, not a
+sign of manipulation. Tested on synthetic data only, and not for casework.**
 
 - Installation: `INSTALLATION.md`
 - Tested systems: `COMPATIBILITY.md`

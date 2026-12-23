@@ -185,6 +185,36 @@ def check(first: dict, second: dict, samples: dict[str, bytes], case: Path) -> l
     return problems
 
 
+def check_mft(artifacts: dict, log: list[dict]) -> list[str]:
+    """Compare the $MFT artifacts with what was done to the image."""
+    wanted = {
+        item["record"]: item["ticks"]
+        for item in log
+        if item["action"] == "change created time" and abs(item["ticks"]) > 20_000_000
+    }
+    found = {}
+    problems = []
+    for item in artifacts.values():
+        if item["type"] != "CORROBORA_MFT_CREATED_DIFFERENCE":
+            continue
+        values = item["values"]
+        details = {field["name"]: field for field in json.loads(values["CORROBORA_FIELD_DETAILS"])}
+        ticks = details["created_difference_ticks"]["parsed_value"]
+        found[int(values["CORROBORA_RECORD_ID"].split("-")[0])] = ticks
+        if abs(values["CORROBORA_MFT_DIFFERENCE_SECONDS"]) != abs(ticks) // 10_000_000:
+            problems.append("the difference in seconds is wrong")
+    if found != wanted:
+        problems.append(f"$MFT differences {found} do not match the action log {wanted}")
+    summaries = [i["values"] for i in artifacts.values() if i["type"] == "CORROBORA_MFT_SUMMARY"]
+    if [item["CORROBORA_MFT_FILES_REPORTED"] for item in summaries] != [len(wanted)]:
+        problems.append("the $MFT summary is missing or wrong")
+    bursts = [i["values"] for i in artifacts.values() if i["type"] == "CORROBORA_MFT_BURST"]
+    for name in ("CORROBORA_MFT_BURST_FILES", "CORROBORA_MFT_BURST_LISTED"):
+        if sum(item[name] for item in bursts) != len(wanted):
+            problems.append(f"the bursts do not account for every file: {name}")
+    return problems
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--autopsy", type=Path, required=True, help="autopsy64.exe or bin/autopsy")
@@ -193,6 +223,9 @@ def main() -> int:
     )
     parser.add_argument("--work", type=Path, required=True, help="working folder, must not exist")
     parser.add_argument("--image", type=Path, help="disk image with the synthetic files")
+    parser.add_argument(
+        "--mft-actions", type=Path, help="log of make_ntfs_image.py, if --image was made with it"
+    )
     parser.add_argument("--timeout", type=int, default=600, help="seconds for each Autopsy run")
     args = parser.parse_args()
 
@@ -206,11 +239,7 @@ def main() -> int:
     for folder in (user / "python_modules", settings, cases, evidence):
         folder.mkdir(parents=True)
     shutil.copytree(args.plugin, user / "python_modules" / args.plugin.name)
-    samples = {
-        "sample.crbdemo": demo_builder.sample(),
-        "damaged.crbdemo": demo_builder.damaged_sample(),
-        "invalid.crbdemo": b"not a demonstration file",
-    }
+    samples = demo_builder.files()
     for name, data in samples.items():
         (evidence / name).write_bytes(data)
     (settings / "CommandLineModeContext.properties").write_text(
@@ -257,6 +286,8 @@ def main() -> int:
         stop_search_server(user)
 
     problems = check(first, second, samples, case)
+    if args.mft_actions:
+        problems += check_mft(first, json.loads(args.mft_actions.read_text("utf-8")))
     if hash_files(source) != hashes:
         problems.append("the data source changed during the run")
     summary = {

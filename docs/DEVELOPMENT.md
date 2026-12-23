@@ -38,7 +38,7 @@ schema and the validator.
 corrobora-engine --version
 corrobora-engine list-parsers
 corrobora-engine inspect <file>
-corrobora-engine analyze --parser synthetic-demo --input <file>
+corrobora-engine analyze --parser ntfs-mft --input <file>
 corrobora-engine analyze --request <request.json>
 corrobora-engine validate <result.json>
 ```

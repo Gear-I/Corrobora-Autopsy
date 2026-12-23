@@ -17,10 +17,10 @@ _CEILINGS = {
 
 @dataclass(frozen=True)
 class Limits:
-    max_input_bytes: int = 256 * 1024**2
+    max_input_bytes: int = 4 * 1024**3
     max_records: int = 5_000
     max_record_bytes: int = 4_096
-    max_result_bytes: int = 64 * 1024**2
+    max_result_bytes: int = 128 * 1024**2
 
     def __post_init__(self) -> None:
         for item in fields(self):

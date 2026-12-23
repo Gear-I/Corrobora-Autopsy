@@ -7,7 +7,7 @@
 
 | Autopsy | System | Status |
 |---|---|---|
-| 4.23.1 | Windows 11 x64 | Tested in command-line mode. In the Autopsy window, run once with no file to read |
+| 4.23.1 | Windows 11 x64 | Tested in command-line mode. In the Autopsy window, v0.2.0 and v0.3.0 finished on one real image |
 | 4.23.1 | Linux x64 | Untested |
 | Other releases | Any | Untested |
 | Any | macOS | No engine is built. The module refuses to start |
@@ -34,9 +34,11 @@ tried with this plugin:
 |---|---|
 | Logical files | Tested |
 | Raw image (`.dd`) with an ext4 file system | Tested |
-| E01 | Opened, and the module finished. **No file has been read from one yet** |
+| E01 with an NTFS file system | Tested |
+| Raw image with an NTFS file system | Tested |
 | VHD, VHDX, VMDK | Untested |
-| NTFS, FAT, exFAT, APFS and other file systems | Untested. The E01 held NTFS and FAT32, but no file the plugin reads |
+| NTFS written by Windows | Read from one real E01 image. The times matched those of MFTECmd |
+| FAT, exFAT, APFS and other file systems | Untested |
 | Local disks | Untested |
 
 How each check was done: `docs/VALIDATION.md` in the repository.

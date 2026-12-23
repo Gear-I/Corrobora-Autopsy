@@ -29,7 +29,7 @@ from org.sleuthkit.datamodel import BlackboardArtifact  # noqa: E402
 factory = module.CorroboraArtifactAnalyzerFactory()
 assert isinstance(factory, IngestModuleFactory)
 assert factory.getModuleDisplayName() == "Corrobora Artifact Analyzer"
-assert factory.getModuleVersionNumber() == "0.1.0"
+assert factory.getModuleVersionNumber() == "0.3.0"
 assert factory.isDataSourceIngestModuleFactory() and not factory.isFileIngestModuleFactory()
 instance = factory.createDataSourceIngestModule(None)
 assert isinstance(instance, DataSourceIngestModule)

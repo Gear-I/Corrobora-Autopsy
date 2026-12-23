@@ -1,7 +1,8 @@
 # -*- coding: utf-8 -*-
 """Corrobora Artifact Analyzer: Autopsy data source ingest module (Jython 2.7).
 
-Pre-Alpha. Version 0.1.0 processes only synthetic demonstration files.
+Pre-Alpha. Version 0.3.0 compares the created times in the NTFS $MFT, and still
+reads the synthetic demonstration files.
 
 This file is the integration layer: it exports files through Autopsy, runs the
 packaged engine and posts results to the Blackboard. All parsing happens in the
@@ -94,8 +95,9 @@ class CorroboraArtifactAnalyzerFactory(IngestModuleFactoryAdapter):
         return MODULE_NAME
 
     def getModuleDescription(self):
-        return ("Pre-Alpha. Imports SYNTHETIC demonstration records (*" + bridge.FILE_SUFFIX +
-                ") with provenance. Parses no real forensic artifacts yet.")
+        return ("Pre-Alpha, not for casework. Lists files whose created time differs between "
+                "$STANDARD_INFORMATION and $FILE_NAME in the NTFS $MFT, with provenance. Also "
+                "reads SYNTHETIC demonstration files (*" + bridge.FILE_SUFFIX + ").")
 
     def getModuleVersionNumber(self):
         return bridge.PLUGIN_VERSION
@@ -137,10 +139,10 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         self.blackboard = case.getSleuthkitCase().getBlackboard()
         self.types = {}
 
-        found = case.getServices().getFileManager().findFiles(
-            dataSource, "%" + bridge.FILE_SUFFIX)
-        files = [item for item in found
-                 if item.isFile() and item.getName().lower().endswith(bridge.FILE_SUFFIX)]
+        manager = case.getServices().getFileManager()
+        files = [item for pattern in bridge.FILE_SEARCHES
+                 for item in manager.findFiles(dataSource, pattern)
+                 if item.isFile() and bridge.parser_for(item.getName())]
         skipped = max(0, len(files) - self.settings["max_files_per_data_source"])
         files = files[:len(files) - skipped]
 
@@ -169,11 +171,12 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
     def _process_file(self, item, base, counts):
         """Process one file. A failure is recorded and the next file still runs."""
         state = {"sha256": None}
+        parser = bridge.parser_for(item.getName())
         try:
             work = Files.createTempDirectory(
                 base.toPath(), bridge.WORK_PREFIX, jarray.array([], FileAttribute)).toFile()
             try:
-                document = self._run_engine(item, work, state)
+                document = self._run_engine(item, parser, work, state)
             finally:
                 self._clean(base, work)
             results = list(bridge.result_items(document, self._allocation(item)))
@@ -190,14 +193,15 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         counts["failed"] += 1
         self.logger.log(Level.SEVERE, "Object %d not processed: %s" % (item.getId(), code))
         try:
-            failure = bridge.issue_attributes(code, message, "error", state["sha256"])
+            failure = bridge.issue_attributes(
+                parser, code, message, "error", state["sha256"])
             self._import(item, [(bridge.ISSUE_TYPE, failure)], counts)
         except (Exception, Throwable) as error:
             self.logger.log(
                 Level.SEVERE, "Object %d: the failure could not be added to the case: %s"
                 % (item.getId(), type(error).__name__))
 
-    def _run_engine(self, item, work, state):
+    def _run_engine(self, item, parser, work, state):
         evidence = File(work, bridge.EVIDENCE_NAME)
         request = File(work, bridge.REQUEST_NAME)
         result = File(work, bridge.RESULT_NAME)
@@ -212,7 +216,8 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         }
         request_id = UUID.randomUUID().toString()
         bridge.write_request(
-            request.getPath(), request_id, source, evidence.getAbsolutePath(), self.settings)
+            request.getPath(), request_id, source, evidence.getAbsolutePath(), self.settings,
+            parser)
 
         # An argument list, so no shell ever interprets anything.
         command = ArrayList()
@@ -237,7 +242,7 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
             raise bridge.BridgeError(terminator.reason, "The engine was stopped: "
                                      + terminator.reason.replace("_", " ") + ".")
         return bridge.read_result(
-            result.getPath(), exit_code, self.schema, request_id, source, self.settings)
+            result.getPath(), exit_code, self.schema, request_id, source, self.settings, parser)
 
     def _export(self, item, target, state):
         """Copy the content read-only and store the SHA-256 of the bytes read."""
@@ -245,6 +250,9 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         if size > self.settings["max_input_bytes"]:
             raise bridge.BridgeError(
                 "input_too_large", "The file is larger than the configured limit.")
+        if size > target.getParentFile().getUsableSpace():
+            raise bridge.BridgeError(
+                "not_enough_space", "The case drive has no room for a temporary copy of the file.")
         digest = MessageDigest.getInstance("SHA-256")
         buffer = jarray.zeros(BUFFER_SIZE, "b")
         total = 0
@@ -311,7 +319,10 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
                     values.add(self._attribute(name, value))
                 added.add(item.newDataArtifact(artifact_type, values))
                 existing[type_name].add(key)
-                counts["issues" if type_name == bridge.ISSUE_TYPE[0] else "added"] += 1
+                if type_name == bridge.ISSUE_TYPE[0]:
+                    counts["issues"] += 1
+                elif type_name not in (bridge.MFT_SUMMARY_TYPE[0], bridge.MFT_BURST_TYPE[0]):
+                    counts["added"] += 1
         finally:
             if not added.isEmpty():
                 self.blackboard.postArtifacts(
@@ -348,7 +359,7 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
     # Reporting --------------------------------------------------------------
 
     def _summarize(self, file_count, skipped, counts):
-        details = ("Files examined: %d. Synthetic records added: %d. Already in the case: %d. "
+        details = ("Files examined: %d. Records added: %d. Already in the case: %d. "
                    "Processing issues added: %d. Files not processed: %d. "
                    "Files skipped at the configured limit: %d."
                    % (file_count, counts["added"], counts["existing"], counts["issues"],

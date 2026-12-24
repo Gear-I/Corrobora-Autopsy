@@ -38,7 +38,7 @@ tried with this plugin:
 | Raw image with an NTFS file system | Tested |
 | Fixed VHD with an NTFS file system | Tested in command-line mode |
 | Dynamic VHD, VHDX, VMDK | Untested |
-| NTFS written by Windows | Read from one real E01 image and two small test disks (Windows 11, fixed VHD). The times matched those of MFTECmd |
+| NTFS written by Windows | Read from one real E01 image, one public E01 image in nine parts (Windows 10) and two small test disks (Windows 11, fixed VHD). The times matched those of MFTECmd |
 | FAT, exFAT, APFS and other file systems | Untested |
 | Local disks | Untested |
 

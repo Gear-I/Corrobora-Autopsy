@@ -1,7 +1,8 @@
 # Validation
 
-**Status: the `$MFT` parser has been checked on synthetic data, and on one real Windows disk against
-MFTECmd, without a difference. No independent examiner has tested it. Not for casework.**
+**Status: the `$MFT` parser has been checked on synthetic data, and against MFTECmd on one real Windows
+disk, a public Windows 10 disk and nine public `$MFT` files. They differ only in damaged records. No
+independent examiner has tested it. Not for casework.**
 
 ## What each level shows
 
@@ -208,11 +209,70 @@ also got the changed time, while the first name still showed the difference.
 
 Limits:
 
-- One Windows 11 build. Windows 10 has not been tested.
+- One Windows 11 build. These logged actions have not been repeated on Windows 10.
 - 7-Zip was run from the command line, not from its window. The archives held no created times, except
   where the table says so.
 - No installer, synchronisation, backup or cloud program was used.
 - The disks are new and small. They say nothing about old, large or damaged volumes.
+
+## Nine public `$MFT` files, 23 December 2026
+
+`$MFT` files from the [DFIR Artifact Museum](https://github.com/AndrewRathbun/DFIRArtifactMuseum), folder
+`Windows/NTFSArtifacts/MFT`, commit `b26e860e`. They are not part of this repository. Every name and all its
+times were compared with MFTECmd 2026.11.1 (`scripts/compare_mft_with_mftecmd.py`), with parser version 1.1.2.
+
+| Windows | File from | Names | Files that differ | Compared with MFTECmd | SHA-256 of the `$MFT` |
+|---|---|---|---|---|---|
+| 10 | APTSimulatorVM | 296,313 | 95,001 | No difference | `b5be4e1d…` |
+| 10 | BelkasoftCTF_InisderThreat | 198,242 | 79,978 | No difference | `cd94cf9e…` |
+| 10 | RathbunVM | 146,676 | 96,645 | No difference | `3abde16a…` |
+| 11 | RathbunVM | 134,412 | 90,317 | No difference | `3e1324d0…` |
+| Server 2022 | APTSimulatorVM | 132,241 | 98,367 | No difference | `d8771577…` |
+| Server 2012 R2 | StolenSzechuan | 111,840 | 81,738 | No difference | `a961e2f6…` |
+| Not stated | tdungan | 52,185 | 13,286 | No difference | `bd96a16e…` |
+| Not stated | NIST DFR-16 | 113 | 0 | No difference | `9d42474a…` |
+| Not stated | xw | 606 | 30 | **14 damaged records**, see below | `2811d925…` |
+
+The first eight hold 1,072,022 names and 8,576,176 times.
+
+**An error was found and corrected.** In the file `xw`, four deleted files were shown in a folder that was
+really a deleted *file*: the record of their folder had been used again. The parser now checks that a
+parent record is a folder, and shows `(unknown)` otherwise. Version 1.1.1 and earlier have this error. The
+comparison of the real disk above showed no wrong path.
+
+**Damaged records are read differently.** The parser reports damage and does not use values it cannot
+trust. MFTECmd shows them:
+
+- Ten records have a sector without the right check value. The parser leaves them out.
+- Four records have an attribute that is not valid, or that reaches past the size stated in the record. The
+  parser keeps what comes before it. Two of these files are shown by their short name only, and two have no name.
+
+Because of this, two files with different created times are not listed. All 14 records are reported as
+processing issues. A record that is stored at another position than its number (nine in `xw`) is counted by its
+position, with a warning. MFTECmd files it under the number.
+
+Limits: several of these files come from virtual machines and exercises, not from computers in everyday
+use. The source does not say where each one comes from. Only the `$MFT` was available, so `istat` and Autopsy
+were not used.
+
+## A complete Windows 10 disk, 23 December 2026
+
+The *Lone Wolf* image from [Digital Corpora](https://digitalcorpora.org/corpora/scenarios/2018-lone-wolf-scenario),
+an exercise made in 2018 with a real laptop: `LoneWolf.E01` to `.E09`, 512 GB, Windows 10 Education, version 1709.
+It is not part of this repository. Parser version 1.1.2.
+
+| Check | Result |
+|---|---|
+| The nine files after download | Size and checksum as stated by the server |
+| The whole disk against the hashes in its imaging log | MD5 and SHA-1 match |
+| `$MFT` of both NTFS partitions against MFTECmd 2026.11.1 | 184,415 names and 1,475,320 times. No difference |
+| Two runs in Autopsy 4.23.1, command-line mode | 5,023 results after each run. No duplicates |
+| Results stored by Autopsy against the engine's output for separately extracted copies of the `$MFT` files | All 5,023 results the same, 145,202 values |
+| The nine files after the runs | Not changed |
+
+89,680 files differ. The module listed 5,000, its default limit, and reported that the limit was reached.
+The expected results come from the same engine, so this comparison checks the way into the case, not the
+parser. The parser was checked against MFTECmd. The results were not opened in the Autopsy window.
 
 ## Repeat the full ingest check
 

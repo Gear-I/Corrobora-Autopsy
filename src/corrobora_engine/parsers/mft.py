@@ -352,6 +352,9 @@ class _Table:
                 note = f"Parent record {number} now belongs to another file."
             elif folder[2] is None:
                 note = f"Parent record {number} has no name."
+            elif not folder[3]:
+                # The sequence number alone cannot tell: a file can have reused the record.
+                note = f"Parent record {number} is not a folder."
             elif number in seen or len(seen) >= _MAX_PATH_DEPTH:
                 note = "The parent records form a loop."
             if note or folder is None or folder[2] is None:
@@ -362,7 +365,7 @@ class _Table:
             number, sequence = folder[2].parent, folder[2].parent_sequence
         return "/" + "/".join(reversed(parts)), note
 
-    def _folder(self, number: int) -> tuple[int, bool, _FileName | None] | None:
+    def _folder(self, number: int) -> tuple[int, bool, _FileName | None, bool] | None:
         if number not in self._folders:
             found = None
             if number < self.total:
@@ -375,7 +378,7 @@ class _Table:
                     names = _preferred(entry.names)
                     # Without the record bytes: a disk can have very many folders.
                     name = replace(names[0], data=b"") if names else None
-                    found = (entry.sequence, entry.in_use, name)
+                    found = (entry.sequence, entry.in_use, name, bool(entry.flags & 2))
             self._folders[number] = found
         return self._folders[number]
 
@@ -463,7 +466,7 @@ def _difference_text(ticks: int) -> str:
 
 class MftParser(ArtifactParser):
     name = "ntfs-mft"
-    version = "1.1.1"
+    version = "1.1.2"
     artifact_type = "ntfs_mft_created_time_difference"
     description = (
         "NTFS $MFT: files whose created time differs between $STANDARD_INFORMATION and $FILE_NAME."

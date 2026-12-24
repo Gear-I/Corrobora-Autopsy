@@ -34,7 +34,8 @@
 - Changing the pause and running again adds a second set of results next to the first.
 - For a deleted file, the path uses the folders as they are now. An unknown parent is shown as
   `(unknown)`.
-- A damaged record is reported and left out. If the first record is damaged, the whole file is refused.
+- A damaged record is reported and left out, or read up to the damage. A file with different times can be
+  missing because of it. Other tools may show such records. If the first record is damaged, the whole file is refused.
 - `$MFTMirr`, `$LogFile`, `$UsnJrnl` and shadow copies are not used.
 - The results are attached to the `$MFT` file, not to the file they describe.
 - A temporary copy of the `$MFT` needs free space on the case drive, often 1 GB or more.

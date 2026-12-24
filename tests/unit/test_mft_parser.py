@@ -126,9 +126,22 @@ def test_deleted_file_and_deleted_parent(parse):
         ),
         ({7: mft.record(7, mft.standard())}, (7, 1), "no name"),
         (
-            {7: mft.record(7, mft.standard(), mft.file_name("x", mft.reference(7, 1)))},
+            {
+                7: mft.record(
+                    7,
+                    mft.standard(),
+                    mft.file_name("x", mft.reference(7, 1)),
+                    flags=mft.IN_USE | mft.FOLDER,
+                )
+            },
             (7, 1),
             "loop",
+        ),
+        (
+            # A deleted file is in the record, one sequence number later. As on a real disk.
+            {7: mft.record(7, mft.standard(), mft.file_name("a.doc", ROOT), sequence=2, flags=0)},
+            (7, 1),
+            "not a folder",
         ),
     ],
 )

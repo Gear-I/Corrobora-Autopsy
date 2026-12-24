@@ -64,10 +64,12 @@ See [installation](docs/INSTALLATION.md). There is no download yet; the package 
 | Synthetic data | Automated tests on Windows and Linux |
 | Two small test disks written by Windows 11, with every action logged | Same times as MFTECmd and `istat` |
 | One real Windows disk, about 800,000 records | Same times as MFTECmd |
+| Nine public `$MFT` files, among them Windows 10, 11 and Server | Same names and times as MFTECmd, except in 14 damaged records |
+| One complete public Windows 10 disk, run through Autopsy | Same names and times as MFTECmd |
 
-All checks were made by the developer. Not done: an independent examiner, disks from other real
-computers, Windows 10. [Validation](docs/VALIDATION.md) lists what was tested, how, and what is still
-open. Passing tests are not forensic validation.
+All checks were made by the developer. Not done: an independent examiner, everyday computers other
+than one, Autopsy on Linux. [Validation](docs/VALIDATION.md) lists what was tested, how, and
+what is still open. Passing tests are not forensic validation.
 
 ## Documentation
 

@@ -188,6 +188,15 @@ class Failing(Run):
         self.recorded += [dict(attributes) for _, attributes in results]
 
 
+class UnreachableFolder(object):
+    """Java reports 0 for every size on a drive that cannot be reached."""
+
+    def getTotalSpace(self):
+        return 0
+
+    getUsableSpace = getTotalSpace
+
+
 def recorded_code(error, free_space_limit):
     """What is recorded for an error, if less free space than the limit counts as full."""
     real, module.FULL_DRIVE_BYTES = module.FULL_DRIVE_BYTES, free_space_limit
@@ -240,7 +249,9 @@ try:
     run.process(None, FakeProgress())
     assert run.recorded[0]["CORROBORA_ISSUE_CODE"] == "module_error"
     assert run.messages[0][1] == "Finished with problems", run.messages
+    assert recorded_code(None, always) == "not_enough_space"
     os.remove(blocked)
+    assert not module.is_full(UnreachableFolder())
 finally:
     module.Case = real_case
     os.rmdir(os.path.join(folder, "CorroboraArtifactAnalyzer"))

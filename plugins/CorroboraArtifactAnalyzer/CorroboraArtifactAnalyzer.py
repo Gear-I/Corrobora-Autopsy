@@ -51,6 +51,11 @@ BUFFER_SIZE = 1024 * 1024
 FULL_DRIVE_BYTES = 1024 * 1024
 
 
+def is_full(folder):
+    """Whether the folder's drive is full. Java reports 0 for a drive it cannot reach."""
+    return folder.getTotalSpace() > 0 and folder.getUsableSpace() < FULL_DRIVE_BYTES
+
+
 class Cancelled(Exception):
     """The examiner cancelled the module or the ingest job."""
 
@@ -176,10 +181,11 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         state = {"sha256": None}
         parser = bridge.parser_for(item.getName())
         try:
-            Files.createDirectories(base.toPath())
-            work = Files.createTempDirectory(
-                base.toPath(), bridge.WORK_PREFIX, jarray.array([], FileAttribute)).toFile()
+            work = None
             try:
+                Files.createDirectories(base.toPath())
+                work = Files.createTempDirectory(
+                    base.toPath(), bridge.WORK_PREFIX, jarray.array([], FileAttribute)).toFile()
                 document = self._run_engine(item, parser, work, state)
             except Cancelled:
                 raise
@@ -187,13 +193,14 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
                 # Checked before the clean-up, which makes room again. A full drive can also cut
                 # off the engine's result, which then is not valid.
                 known = isinstance(error, bridge.BridgeError) and error.code != "result_invalid"
-                if known or work.getUsableSpace() >= FULL_DRIVE_BYTES:
+                if known or not is_full(base.getParentFile()):
                     raise
                 raise bridge.BridgeError(
                     "not_enough_space",
                     "The drive with Autopsy's temporary folder was full when processing failed.")
             finally:
-                self._clean(base, work)
+                if work is not None:
+                    self._clean(base, work)
             results = list(bridge.result_items(document, self._allocation(item)))
             self._import(item, results, counts)
             return
@@ -378,9 +385,9 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
     # Reporting --------------------------------------------------------------
 
     def _summarize(self, found, examined, skipped, counts, cancelled):
-        full = counts["not recorded"] and self.case_folder.getUsableSpace() < FULL_DRIVE_BYTES
+        full = counts["not recorded"] > 0 and is_full(self.case_folder)
         problems, subject, details = bridge.closing_message(
-            found, examined, skipped, counts, cancelled, bool(full))
+            found, examined, skipped, counts, cancelled, full)
         self.logger.log(Level.WARNING if problems else Level.INFO, details)
         kind = IngestMessage.MessageType.WARNING if problems else IngestMessage.MessageType.INFO
         self._message(kind, subject, details)

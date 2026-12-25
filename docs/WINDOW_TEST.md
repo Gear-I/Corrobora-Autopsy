@@ -15,6 +15,9 @@ from the source code of Autopsy 4.23.1. If a button or menu has another name, wr
 
 ## What you need
 
+`Corrobora-Test-Files-v0.3.0.zip` from the release has the first two folders, this list and the script for the
+disk. Extract it first. The script needs administrator rights; without them, skip part C.
+
 | Name | Contents | Path on the developer's computer |
 |---|---|---|
 | Demo folder | `sample.crbdemo`, `damaged.crbdemo` and `invalid.crbdemo` | `C:\corrobora-stage3\1-demo` |
@@ -29,7 +32,9 @@ Get-FileHash C:\ntfs-test3\test.vhd -Algorithm SHA256
 ```
 
 Expected for the developer's disk: `3625d66f127e5e6dceb964182ee4161fbfc2fa3dc99a6bfe6f5171f057e9e16f`.
-Another disk made with the script has other hashes, times and offsets.
+Another disk made with the script has other hashes, times and offsets. The number of results in part C can
+differ too, if 7-Zip or Git is not installed. Compare the times with *istat* as in C7, and write down what you
+get.
 
 **Each time you add a data source:** click **Add Data Source**, keep **Generate new host name based on data
 source name**, and choose the type and file given. At **Configure Ingest**, click **Deselect All** and tick only
@@ -121,12 +126,14 @@ arrow at the top left goes back to the list. The newest message is at the bottom
 
 ## Make the test files
 
-From the repository folder, with Python 3.11 or later:
+**Demo and Cancel folder:** in the ZIP with the test files. From the repository folder, with Python 3.11 or
+later, `python scripts/make_test_kit.py` makes that ZIP in `dist/`.
 
-```
-python tests/fixtures/demo_builder.py demo
+**Windows disk:** open PowerShell as administrator, go to the folder with the script, and run
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\make_windows_ntfs_test.ps1 -OutFolder C:\ntfs-test
 ```
 
-This writes `sample.crbdemo` and `damaged.crbdemo`. Add a text file named `invalid.crbdemo` with any content.
-Copy `sample.crbdemo` 120 times into a second folder, as `copy-001.crbdemo` to `copy-120.crbdemo`.
-[VALIDATION.md](VALIDATION.md) describes how to make the Windows disk.
+It creates and formats a new 128 MB virtual disk in that folder and changes no other disk. The result is
+`C:\ntfs-test\test.vhd`. `actions.json` next to it lists what was done, with the SHA-256 of the disk.

@@ -6,6 +6,6 @@
 | 2 | v0.2.0, v0.3.0 | One real Windows artifact: NTFS `$MFT` | Implemented. Checked on one real disk, see [VALIDATION.md](VALIDATION.md) |
 | 3 | v0.4.0 | Provenance for real artifacts, checked against source bytes | Planned |
 | 4 | v0.5.0 | More regression data, resource handling, compatibility tests | Planned |
-| 5 | v0.6.0 | Public alpha | Planned. Needs maintainer approval |
+| 5 | v0.6.0 | Public alpha, after feedback on the v0.3.0 pre-release | Planned. Needs maintainer approval |
 
 Possible later plugins are listed in the [README](../README.md#plugins). Nothing has been built for them.

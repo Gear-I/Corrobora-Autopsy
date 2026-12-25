@@ -32,6 +32,13 @@ new as the one it was built on.
 `plugins/CorroboraArtifactAnalyzer` is not installable by itself. Packaging adds the engine, the
 schema and the validator.
 
+## Release
+
+1. Run the *Release candidate* workflow. It builds the files and `SHA256SUMS.txt`, and publishes nothing.
+2. Test exactly those files in Autopsy. A local build has another hash.
+3. Create the release by hand, marked as a pre-release, with the text from `docs/releases/`. This needs the
+   maintainer's approval. Never replace a published file: a new build gets a new version number.
+
 ## Engine commands
 
 ```

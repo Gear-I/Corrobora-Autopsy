@@ -1,8 +1,9 @@
 name: Release candidate
 
-# Builds the packages and their checksums as workflow artifacts. It publishes
-# nothing: it has no permission to create a release. Publishing is a manual
-# step that needs the maintainer's approval.
+# Builds the Windows package, the test files and their checksums as workflow
+# artifacts. It publishes nothing: it has no permission to create a release.
+# Publishing is a manual step that needs the maintainer's approval. There is no
+# Linux package here, because the plugin has not been run in Autopsy on Linux.
 
 on:
   workflow_dispatch:
@@ -12,14 +13,7 @@ permissions:
 
 jobs:
   build:
-    strategy:
-      matrix:
-        include:
-          - os: windows-latest
-            executable: dist/engine/corrobora-engine/corrobora-engine.exe
-          - os: ubuntu-22.04
-            executable: dist/engine/corrobora-engine/corrobora-engine
-    runs-on: ${{ matrix.os }}
+    runs-on: windows-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -32,11 +26,12 @@ jobs:
       - run: python scripts/build_engine.py
       - run: python -m pytest
         env:
-          CORROBORA_ENGINE_EXE: ${{ github.workspace }}/${{ matrix.executable }}
+          CORROBORA_ENGINE_EXE: ${{ github.workspace }}/dist/engine/corrobora-engine/corrobora-engine.exe
       - run: python scripts/package_plugin.py
+      - run: python scripts/make_test_kit.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: candidate-${{ runner.os }}
+          name: candidate-Windows
           path: dist/*.zip
           if-no-files-found: error
 

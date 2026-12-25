@@ -23,6 +23,7 @@ SCHEMAS = ROOT / "src" / "corrobora_engine" / "schemas"
 DOCUMENTS = (
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
+    "licenses/PYTHON_INCLUDED_SOFTWARE.txt",
     "docs/INSTALLATION.md",
     "docs/COMPATIBILITY.md",
     "docs/LIMITATIONS.md",

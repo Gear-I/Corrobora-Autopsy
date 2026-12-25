@@ -5,14 +5,14 @@
 Open-source plugins for the [Autopsy](https://www.autopsy.com/) digital forensics platform that
 show where every reported value came from: which file, which bytes, and how they were read.
 
-> **Pre-Alpha. Not for casework.** One plugin exists so far. No independent examiner has tested it, and
-> there is no published release.
+> **Pre-Alpha. Not for casework.** One plugin exists so far. No independent examiner has tested it.
+> Test versions are published on the [releases page](https://github.com/Gear-I/Corrobora-Autopsy/releases). **[Testers wanted](#help-with-testing).**
 
 ## Plugins
 
 | Plugin | What it is for | Status |
 |---|---|---|
-| **[Corrobora Artifact Analyzer](#corrobora-artifact-analyzer)** | File times in the NTFS `$MFT` | **Works**, v0.3.0, Pre-Alpha, unreleased |
+| **[Corrobora Artifact Analyzer](#corrobora-artifact-analyzer)** | File times in the NTFS `$MFT` | **Works**, v0.3.0, Pre-Alpha, for testing only |
 | Corrobora Evidence Provenance | Where reported values come from | Idea, not started |
 | Corrobora ESE Explorer | ESE databases, used by Windows and its programs | Idea, not started |
 | Corrobora Mobile Analyzer | Data from mobile devices | Idea, not started |
@@ -54,14 +54,14 @@ More: [supported artifacts](docs/ARTIFACT_SUPPORT.md) and [limitations](docs/LIM
 
 ### Install and use
 
-See [installation](docs/INSTALLATION.md). There is no download yet; the package has to be
-[built from source](docs/DEVELOPMENT.md#build-and-package).
+Download the Windows ZIP from the [releases page](https://github.com/Gear-I/Corrobora-Autopsy/releases) and follow the [installation](docs/INSTALLATION.md).
+If no release is listed there yet, [build it from source](docs/DEVELOPMENT.md#build-and-package).
 
 ### Validation status
 
 | Checked on | Result |
 |---|---|
-| Synthetic data | Automated tests on Windows and Linux |
+| Synthetic data | Automated tests on Windows and Linux. Cancelled runs and full drives tried in Autopsy |
 | Two small test disks written by Windows 11, with every action logged | Same times as MFTECmd and `istat` |
 | One real Windows disk, about 800,000 records | Same times as MFTECmd |
 | Nine public `$MFT` files, among them Windows 10, 11 and Server | Same names and times as MFTECmd, except in 14 damaged records |
@@ -70,6 +70,17 @@ See [installation](docs/INSTALLATION.md). There is no download yet; the package 
 All checks were made by the developer. Not done: an independent examiner, everyday computers other
 than one, Autopsy on Linux. [Validation](docs/VALIDATION.md) lists what was tested, how, and
 what is still open. Passing tests are not forensic validation.
+
+### Help with testing
+
+Examiners who try it on other computers and tell us what they see help most.
+
+1. Download `Corrobora-Test-Files` from the same release. It has invented files and a step-by-step list.
+2. Work through the [test list](docs/WINDOW_TEST.md), about 45 minutes. Parts of it are useful too.
+3. Send the result with the *Test report* form under
+   [Issues](https://github.com/Gear-I/Corrobora-Autopsy/issues/new/choose). It is public.
+
+**Use test data only**, on a computer that is not used for casework.
 
 ## Documentation
 

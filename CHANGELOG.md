@@ -10,6 +10,8 @@ A real Windows disk had more than 100,000 differences, far more than can be list
 - New settings: `mft_burst_gap_seconds`, `mft_created_from`, `mft_created_to`.
 - JSON contract 1.2.0: `options` and `bursts`.
 - Script that compares the parser with MFTECmd, name by name.
+- Path, difference and created times are the first columns of the result list. The internal key is last.
+- A cancelled run says in the inbox that its results are incomplete.
 
 ## 0.2.0 (unreleased)
 

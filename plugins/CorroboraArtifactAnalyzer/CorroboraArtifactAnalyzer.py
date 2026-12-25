@@ -128,13 +128,6 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
 
     def process(self, dataSource, progressBar):
         progressBar.switchToIndeterminate()
-        try:
-            return self._process(dataSource, progressBar)
-        except Cancelled:
-            self.logger.log(Level.INFO, "Cancelled. Results already posted remain in the case.")
-            return IngestModule.ProcessResult.OK
-
-    def _process(self, dataSource, progressBar):
         case = Case.getCurrentCaseThrows()
         self.blackboard = case.getSleuthkitCase().getBlackboard()
         self.types = {}
@@ -152,13 +145,20 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         counts = {"new records": 0, "old records": 0, "new issues": 0, "old issues": 0,
                   "failed": 0}
         progressBar.switchToDeterminate(max(1, len(files)))
-        for number, item in enumerate(files):
-            self._check_cancelled()
-            progressBar.progress("File %d of %d" % (number + 1, len(files)), number)
-            self._process_file(item, base, counts)
+        examined = 0
+        try:
+            for item in files:
+                self._check_cancelled()
+                progressBar.progress("File %d of %d" % (examined + 1, len(files)), examined)
+                self._process_file(item, base, counts)
+                examined += 1
+        except Cancelled:
+            # Results already posted remain in the case, so say that they are incomplete.
+            self._summarize(len(files), examined, skipped, counts, True)
+            return IngestModule.ProcessResult.OK
         progressBar.progress(max(1, len(files)))
 
-        self._summarize(len(files), skipped, counts)
+        self._summarize(len(files), examined, skipped, counts, False)
         if counts["failed"] or skipped:
             return IngestModule.ProcessResult.ERROR
         return IngestModule.ProcessResult.OK
@@ -197,6 +197,8 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
             failure = bridge.issue_attributes(
                 parser, code, message, "error", state["sha256"])
             self._import(item, [(bridge.ISSUE_TYPE, failure)], counts)
+        except Cancelled:
+            raise
         except (Exception, Throwable) as error:
             self.logger.log(
                 Level.SEVERE, "Object %d: the failure could not be added to the case: %s"
@@ -253,7 +255,8 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
                 "input_too_large", "The file is larger than the configured limit.")
         if size > target.getParentFile().getUsableSpace():
             raise bridge.BridgeError(
-                "not_enough_space", "The case drive has no room for a temporary copy of the file.")
+                "not_enough_space",
+                "Autopsy's temporary folder has no room for a copy of the file.")
         digest = MessageDigest.getInstance("SHA-256")
         buffer = jarray.zeros(BUFFER_SIZE, "b")
         total = 0
@@ -311,7 +314,7 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
                 artifact_type = self._artifact_type(type_name, display_name)
                 if type_name not in existing:
                     existing[type_name] = self._existing_keys(item, artifact_type)
-                key = attributes[0][1]
+                key = bridge.key_of(attributes)
                 counted = bridge.counted_as(type_name)
                 if key in existing[type_name]:
                     if counted:
@@ -359,16 +362,12 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
 
     # Reporting --------------------------------------------------------------
 
-    def _summarize(self, file_count, skipped, counts):
-        details = ("Files examined: %d. Records added: %d. Records already in the case: %d. "
-                   "Processing issues added: %d. Processing issues already in the case: %d. "
-                   "Files not processed: %d. Files skipped at the configured limit: %d."
-                   % (file_count, counts["new records"], counts["old records"],
-                      counts["new issues"], counts["old issues"], counts["failed"], skipped))
-        problems = counts["failed"] or counts["new issues"] or skipped
+    def _summarize(self, found, examined, skipped, counts, cancelled):
+        problems, subject, details = bridge.closing_message(
+            found, examined, skipped, counts, cancelled)
         self.logger.log(Level.WARNING if problems else Level.INFO, details)
         kind = IngestMessage.MessageType.WARNING if problems else IngestMessage.MessageType.INFO
-        self._message(kind, "Finished" + (" with problems" if problems else ""), details)
+        self._message(kind, subject, details)
 
     def _message(self, kind, subject, details):
         IngestServices.getInstance().postMessage(

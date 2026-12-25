@@ -1,5 +1,6 @@
 """Plugin logic that runs under Jython, exercised here under Python 3."""
 
+import hashlib
 import json
 import re
 
@@ -71,7 +72,7 @@ def test_partial_results_import_records_and_issues(exchange):
 def test_keys_are_repeatable_and_distinct(exchange):
     def keys():
         document = _read(*exchange("damaged.crbdemo"))
-        return [attrs[0][1] for _, attrs in bridge.result_items(document, "Allocated")]
+        return [bridge.key_of(attrs) for _, attrs in bridge.result_items(document, "Allocated")]
 
     first = keys()
     assert first == keys()
@@ -331,6 +332,66 @@ def test_mft_results_become_artifacts(mft_document):
     assert second["CORROBORA_MFT_DIFFERENCE_SECONDS"] == 90
     assert "not a sign of manipulation" in first["TSK_COMMENT"]
     assert issue["CORROBORA_PARSER"].startswith("ntfs-mft")
+
+
+def test_useful_columns_come_first_and_the_key_last(mft_document, exchange):
+    documents = (mft_document, _read(*exchange("damaged.crbdemo")))
+    items = [item for d in documents for item in bridge.result_items(d, "Allocated")]
+    names = {kind[0]: [name for name, _ in attributes] for kind, attributes in items}
+    assert {kind: found[:3] for kind, found in names.items()} == {
+        "CORROBORA_MFT_SUMMARY": [
+            "CORROBORA_MFT_RECORDS_EXAMINED",
+            "CORROBORA_MFT_FILES_REPORTED",
+            "TSK_COMMENT",
+        ],
+        "CORROBORA_MFT_BURST": [
+            "CORROBORA_MFT_BURST_FILES",
+            "CORROBORA_MFT_BURST_START",
+            "CORROBORA_MFT_BURST_END",
+        ],
+        "CORROBORA_MFT_CREATED_DIFFERENCE": [
+            "CORROBORA_MFT_PATH",
+            "CORROBORA_MFT_DIFFERENCE",
+            "CORROBORA_MFT_SI_CREATED",
+        ],
+        "CORROBORA_SYNTHETIC_DEMO": [
+            "CORROBORA_RECORD_LABEL",
+            "CORROBORA_TIME_UTC",
+            "TSK_COMMENT",
+        ],
+        "CORROBORA_PROCESSING_ISSUE": [
+            "CORROBORA_ISSUE_SEVERITY",
+            "TSK_COMMENT",
+            "CORROBORA_ISSUE_CODE",
+        ],
+    }
+    assert {found[-1] for found in names.values()} == {"CORROBORA_RECORD_KEY"}
+
+
+def test_keys_are_those_of_cases_made_before_the_columns_moved(mft_document, exchange, monkeypatch):
+    """Other keys would add every result a second time when an older case is run again."""
+    monkeypatch.setattr(bridge, "PLUGIN_VERSION", "0.3.0")
+    keys = []
+    for document in (mft_document, _read(*exchange("damaged.crbdemo"))):
+        document["engine"]["version"] = "0.3.0"
+        document["parser"]["version"] = "1.0.0"
+        keys += [bridge.key_of(attrs) for _, attrs in bridge.result_items(document, "Allocated")]
+    # Calculated with the plugin as it was before the change.
+    assert hashlib.sha256("".join(keys).encode()).hexdigest() == (
+        "729aa82e020eb173758d024d943823a5076a3a002094514cc2425f5180080a89"
+    )
+
+
+def test_closing_message_says_when_results_are_incomplete():
+    counts = {"new records": 8, "old records": 0, "new issues": 0, "old issues": 0, "failed": 0}
+    problems, subject, details = bridge.closing_message(120, 2, 0, counts, True)
+    assert problems and subject == "Cancelled: results are incomplete"
+    assert "after 2 of 120 files" in details and "Records added: 8." in details
+    assert bridge.closing_message(2, 2, 0, counts, False)[:2] == (False, "Finished")
+    for problem in ("new issues", "failed"):
+        found = bridge.closing_message(2, 2, 0, {**counts, problem: 1}, False)
+        assert found[:2] == (True, "Finished with problems")
+    assert bridge.closing_message(2, 2, 1, counts, False)[0]
 
 
 def test_repeated_runs_are_counted_like_the_first(mft_document):

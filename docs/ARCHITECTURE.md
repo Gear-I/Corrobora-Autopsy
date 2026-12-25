@@ -13,7 +13,8 @@ Autopsy
 
 For each matching file, the plugin:
 
-1. creates a private folder in the case's temporary folder;
+1. creates a private folder in the temporary folder that Autopsy sets for the case, which can be outside
+   the case folder ([LIMITATIONS.md](LIMITATIONS.md));
 2. copies the content there through Autopsy, hashing the bytes as they are read;
 3. runs the engine with an argument list (no shell);
 4. validates the result and checks that it belongs to this request and this file;
@@ -74,6 +75,9 @@ Autopsy's `ExecUtil` checks once a second for cancellation, timeout and oversize
 Each artifact has a `CORROBORA_RECORD_KEY`: a SHA-256 over all its values, including the source
 hash and the parser version. A record whose key is already on that file is skipped. A new parser
 or engine version gives new keys, so its results are added next to the old ones.
+
+The key is made before the values are put in the order for display. Changing that display order does not
+change any key.
 
 ## Autopsy loader behaviour to remember
 

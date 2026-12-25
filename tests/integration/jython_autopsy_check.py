@@ -88,4 +88,79 @@ assert stop(sleep, Context(2), 60, 1000) == "cancelled"
 assert stop(sleep, Context(60), 2, 1000) == "engine_timeout"
 assert stop(flood, Context(60), 60, 50000) == "engine_output_too_large"
 assert stop("pass", Context(60), 60, 1000) is None
+
+
+class FakeCase(object):
+    """Stands in for an open case with three files. Nothing is written to a case."""
+
+    def __init__(self, folder):
+        self.folder = folder
+
+    def getCurrentCaseThrows(self):
+        return self
+
+    getSleuthkitCase = getBlackboard = getServices = getFileManager = getCurrentCaseThrows
+
+    def getTempDirectory(self):
+        return self.folder
+
+    def findFiles(self, _source, pattern):
+        return [FakeFile(), FakeFile(), FakeFile()] if pattern == "$MFT" else []
+
+
+class FakeFile(object):
+    def isFile(self):
+        return True
+
+    def getName(self):
+        return "$MFT"
+
+
+class FakeProgress(object):
+    def switchToIndeterminate(self):
+        pass
+
+    def switchToDeterminate(self, _units):
+        pass
+
+    def progress(self, *_arguments):
+        pass
+
+
+class Run(module.CorroboraDataSourceModule):
+    """The real module, with only the work on one file and the inbox replaced."""
+
+    def __init__(self, cancel_at):
+        module.CorroboraDataSourceModule.__init__(self)
+        self.context = Context(60)
+        self.settings = {"max_files_per_data_source": 10}
+        self.cancel_at = cancel_at
+        self.calls = 0
+        self.messages = []
+
+    def _process_file(self, item, base, counts):
+        self.calls += 1
+        if self.calls == self.cancel_at:
+            raise module.Cancelled()
+        counts["new records"] += 1
+
+    def _message(self, kind, subject, details):
+        self.messages.append((str(kind), subject, details))
+
+
+folder = tempfile.mkdtemp()
+real_case, module.Case = module.Case, FakeCase(folder)
+try:
+    for cancel_at, kind, subject, text in (
+            (3, "WARNING", "Cancelled: results are incomplete", "after 2 of 3 files"),
+            (0, "INFO", "Finished", "Files examined: 3. Records added: 3.")):
+        run = Run(cancel_at)
+        assert str(run.process(None, FakeProgress())) == "OK"
+        assert len(run.messages) == 1, run.messages
+        assert run.messages[0][:2] == (kind, subject), run.messages
+        assert text in run.messages[0][2], run.messages
+finally:
+    module.Case = real_case
+    os.rmdir(os.path.join(folder, "CorroboraArtifactAnalyzer"))
+    os.rmdir(folder)
 print("autopsy-check-ok")

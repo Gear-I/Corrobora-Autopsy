@@ -128,6 +128,17 @@ ATTRIBUTE_TYPES = {
     "CORROBORA_ISSUE_CODE": ("string", "Issue Code"),
 }
 
+# Autopsy lists columns in the order in which attributes are added. These come first.
+_MFT_FIRST = ("CORROBORA_MFT_PATH", "CORROBORA_MFT_DIFFERENCE", "CORROBORA_MFT_SI_CREATED",
+              "CORROBORA_MFT_FN_CREATED", "TSK_COMMENT", "CORROBORA_RECOVERY_STATUS",
+              "CORROBORA_MFT_BURST_FILES")
+_DEMO_FIRST = ("CORROBORA_RECORD_LABEL", "CORROBORA_TIME_UTC", "TSK_COMMENT",
+               "CORROBORA_RECOVERY_STATUS")
+_BURST_FIRST = ("CORROBORA_MFT_BURST_FILES", "CORROBORA_MFT_BURST_START",
+                "CORROBORA_MFT_BURST_END", "CORROBORA_MFT_BURST_LISTED")
+_SUMMARY_FIRST = ("CORROBORA_MFT_RECORDS_EXAMINED", "CORROBORA_MFT_FILES_REPORTED")
+_ISSUE_FIRST = ("CORROBORA_ISSUE_SEVERITY",)
+
 
 def parser_for(file_name):
     """Return the parser for a file name, or None. The engine then checks the content."""
@@ -372,11 +383,23 @@ def _visible(text):
     return text.replace("\x00", "\\0")
 
 
-def _with_key(kind, attributes):
-    """Add a key that is equal only for the same result from the same bytes."""
+def _with_key(kind, attributes, first):
+    """Add a key that is equal only for the same result from the same bytes.
+
+    The key covers the attributes in the order given. ``first`` only changes the
+    order for display. Changing the order before the key is made would give new
+    keys, and a repeated run would then add every result a second time.
+    """
     text = _canonical([kind, attributes])
     key = hashlib.sha256(text.encode("ascii")).hexdigest()
-    return [["CORROBORA_RECORD_KEY", key]] + attributes
+    shown = sorted(attributes, key=lambda item: (
+        first.index(item[0]) if item[0] in first else len(first)))
+    return shown + [["CORROBORA_RECORD_KEY", key]]
+
+
+def key_of(attributes):
+    """Return the key that _with_key added."""
+    return dict(attributes)["CORROBORA_RECORD_KEY"]
 
 
 def _position(provenance):
@@ -428,7 +451,8 @@ def record_attributes(document, record, allocation):
         ["CORROBORA_PARSER", _parser_text(document)],
         ["CORROBORA_WARNINGS", "; ".join(warnings) or "None reported"],
     ]
-    return _with_key("record", attributes)
+    return _with_key("record", attributes, _MFT_FIRST if document["parser"]["name"] == MFT_PARSER
+                     else _DEMO_FIRST)
 
 
 def _demo_values(record, fields):
@@ -494,7 +518,7 @@ def burst_attributes(document, burst):
         ["CORROBORA_MFT_SETTINGS", _settings_text(document["options"])],
         ["CORROBORA_SOURCE_SHA256", document["source"]["sha256"]],
         ["CORROBORA_PARSER", _parser_text(document)],
-    ])
+    ], _BURST_FIRST)
 
 
 def summary_attributes(document):
@@ -513,7 +537,7 @@ def summary_attributes(document):
         ["CORROBORA_SOURCE_SHA256", document["source"]["sha256"]],
         ["CORROBORA_PARSER", _parser_text(document)],
         ["CORROBORA_WARNINGS", " ".join(document["limitations"]) or "None reported"],
-    ])
+    ], _SUMMARY_FIRST)
 
 
 def issue_attributes(parser, code, message, severity, sha256, offset=None, length=None):
@@ -531,7 +555,7 @@ def issue_attributes(parser, code, message, severity, sha256, offset=None, lengt
             ["CORROBORA_BYTE_OFFSET", offset],
             ["CORROBORA_BYTE_LENGTH", length],
         ]
-    return _with_key("issue", attributes)
+    return _with_key("issue", attributes, _ISSUE_FIRST)
 
 
 def counted_as(type_name):
@@ -545,6 +569,22 @@ def counted_as(type_name):
     if type_name in (MFT_SUMMARY_TYPE[0], MFT_BURST_TYPE[0]):
         return None
     return "records"
+
+
+def closing_message(found, examined, skipped, counts, cancelled):
+    """Return (problems, subject, details) for the message at the end of a run."""
+    details = ("Files examined: %d. Records added: %d. Records already in the case: %d. "
+               "Processing issues added: %d. Processing issues already in the case: %d. "
+               "Files not processed: %d. Files skipped at the configured limit: %d."
+               % (examined, counts["new records"], counts["old records"],
+                  counts["new issues"], counts["old issues"], counts["failed"], skipped))
+    if cancelled:
+        return True, "Cancelled: results are incomplete", (
+            "The run was cancelled after %d of %d files. The results in the case are incomplete. "
+            "The file being processed at that moment can have some of its results in the case. "
+            "Run the module again to add the missing results. " % (examined, found) + details)
+    problems = bool(counts["failed"] or counts["new issues"] or skipped)
+    return problems, "Finished with problems" if problems else "Finished", details
 
 
 def result_items(document, allocation):

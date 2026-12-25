@@ -7,7 +7,7 @@
 
 | Autopsy | System | Status |
 |---|---|---|
-| 4.23.1 | Windows 11 x64 | Tested in command-line mode. In the Autopsy window, v0.2.0 and v0.3.0 finished on one real image |
+| 4.23.1 | Windows 11 x64 | Tested in command-line mode, and in the Autopsy window with synthetic data. v0.2.0 and an earlier build of v0.3.0 also finished on one real image in the window |
 | 4.23.1 | Linux x64 | Untested |
 | Other releases | Any | Untested |
 | Any | macOS | Not supported. No engine is built, and the module refuses to start. CI runs the tests from source on macOS, without Autopsy |

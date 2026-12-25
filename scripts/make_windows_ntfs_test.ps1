@@ -20,7 +20,9 @@ It changes no other disk, installs nothing and uses no network. Before it
 formats, it checks that the disk is the new, empty one that belongs to the file.
 
 The result is test.vhd (raw content, with a 512-byte footer) and actions.json.
-Then run, without administrator rights:
+To compare them with the parser, run this without administrator rights. It needs
+Python and the source code from https://github.com/Gear-I/Corrobora-Autopsy, and is
+not part of the files for testers:
 
     python scripts/check_windows_ntfs_test.py C:\ntfs-test
 

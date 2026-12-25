@@ -1,6 +1,7 @@
 # Known limitations (v0.3.0, Pre-Alpha)
 
-**Not for casework.** The `$MFT` parser has been checked on synthetic data and on one real disk only.
+**Not for casework.** Only the developer has checked the `$MFT` parser: on synthetic data, two small test
+disks, one real disk, nine public `$MFT` files and one public Windows 10 disk.
 
 ## Scope
 

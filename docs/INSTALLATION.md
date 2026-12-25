@@ -1,23 +1,24 @@
 # Installation
 
-Pre-Alpha. **Do not install this on a workstation used for casework.** There is no published
-release yet; build the package as described in `docs/DEVELOPMENT.md` in the repository.
+Pre-Alpha. **Do not install this on a workstation used for casework.**
 
-You do not need to install Python.
+You need Windows 11 x64 and Autopsy 4.23.1. Other combinations are untested. You do not need to install
+Python.
 
 ## Install
 
-1. If you were given a `SHA256SUMS.txt`, check the ZIP:
+1. Download the Windows ZIP and `SHA256SUMS.txt` from <https://github.com/Gear-I/Corrobora-Autopsy/releases>.
+   Compare the SHA-256 of the ZIP with the one in `SHA256SUMS.txt`:
 
    ```powershell
    Get-FileHash .\Corrobora-Autopsy-v0.3.0-Windows-x64.zip -Algorithm SHA256
    ```
 
-   On Linux: `sha256sum --check --ignore-missing SHA256SUMS.txt`
+   If they differ, do not use the file.
 2. In Autopsy, choose **Tools → Python Plugins**. The plugin folder opens.
 3. Extract the ZIP there, so that you have
    `python_modules/CorroboraArtifactAnalyzer/CorroboraArtifactAnalyzer.py`.
-   On Linux use `unzip`, which keeps the engine executable.
+   For a Linux package you built yourself, use `unzip`, which keeps the engine executable.
 4. Restart Autopsy.
 
 Use the menu to find the folder. Its location differs between releases: the installed 4.23.1 uses
@@ -35,11 +36,8 @@ Use the menu to find the folder. Its location differs between releases: the inst
    - *Corrobora SYNTHETIC Demo Record (Not Evidence)*
    - *Corrobora Processing Issue*
 
-To try it, build the two demonstration files and add the folder as **Logical Files**:
-
-```
-python tests/fixtures/demo_builder.py <folder>
-```
+To try it, download `Corrobora-Test-Files` from the same release, extract it, and add its folder `1-demo`
+as **Logical Files**. `WINDOW_TEST.md` in it lists what to expect.
 
 ## Update or remove
 

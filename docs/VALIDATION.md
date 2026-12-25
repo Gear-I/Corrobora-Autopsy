@@ -296,11 +296,15 @@ It uses its own Autopsy profile and case. Autopsy's search server still writes i
 
 ## Manual checks still to do
 
+[WINDOW_TEST.md](WINDOW_TEST.md) is a click-by-click list for Windows with exact expected results. It covers
+steps 2 to 10 and 13 below, with a VHD in step 13. It was completed once, on the developer's computer; see
+below. A run by an independent examiner is still to do.
+
 Use a new test case and synthetic data only. Record the Autopsy version, the system, the package's
 SHA-256 and the result of each step.
 
 The run on a real image showed that the module can be installed, selected and run in the window, and
-that it posts a summary. No step below has been completed as written.
+that it posts a summary. Steps 1, 11 and 12 below have not been completed as written.
 
 | # | Do this | Expect |
 |---|---|---|
@@ -310,13 +314,61 @@ that it posts a summary. No step below has been completed as written.
 | 4 | Compare one value with the source file in Autopsy's hex view | The bytes at that offset match |
 | 5 | Look at the ingest inbox | A summary with the same counts |
 | 6 | Run the module again | No new results |
-| 7 | Cancel during a run with several hundred copies of the demo file | It stops within a few seconds. `corrobora-engine` is gone from Task Manager, and `Temp\CorroboraArtifactAnalyzer` in the case folder is empty |
+| 7 | Cancel during a run with several hundred copies of the demo file | It stops within a few seconds. `corrobora-engine` is gone from Task Manager, and `CorroboraArtifactAnalyzer` in Autopsy's temporary folder is empty |
 | 8 | Run it again after cancelling | The missing results are added, without duplicates |
 | 9 | Remove one file from `bin\windows-x64` and start an ingest | The module refuses to start and says the engine's files differ |
 | 10 | Generate an HTML report | The records are included and still marked synthetic |
 | 11 | Repeat 2 to 6 with E01 and VHDX images | Same results. Then update [COMPATIBILITY.md](COMPATIBILITY.md) |
 | 12 | Repeat 1 to 8 on Linux | Same results |
 | 13 | Add an NTFS image and open a *Created Time Difference* | Times, path and difference are readable. The file at that path shows the same `$STANDARD_INFORMATION` times in Autopsy |
+
+### Window test of 24 December 2026
+
+| | |
+|---|---|
+| Plugin | v0.3.0, parser 1.1.2, ZIP SHA-256 `56f15bc0f3e5204bdb6ea85ed221e316719da2a876fc45cf93cd7913f0e350fc` |
+| System | Autopsy 4.23.1, Windows 11 (10.0.26300), single-user case |
+| Data | Invented demo files and the test disk `test.vhd` |
+| Carried out by | Automated control of the real Autopsy window on the developer's computer. **Not an independent test, and no examiner judged it** |
+
+All steps with an exact expected result, in parts A to G, gave that result.
+
+| Part | Result |
+|---|---|
+| B. Demo files | 6 records and 4 issues. A second run added none. `DREC` at offset 134 |
+| C. Windows disk | 13 differences, 1 burst, 1 summary. Autopsy's *istat* output showed the same two created times for `/set-later/a.txt`. `FILE` at offset 106496 |
+| D. Cancel | Stopped after 37 of 120 files, with 148 records. No engine process and no temporary files were left. The next run added 332 records and found 148, together 480 |
+| E. Damaged installation | The module refused to start, with the expected message. It ran again after the file was restored |
+| F. HTML report | All five result types, with 486, 13, 4, 1 and 1 rows. The times were the same as in the window |
+| G. Finish | All results were there after a restart. The SHA-256 of `test.vhd` had not changed |
+
+Done differently from the list: the engine file was renamed from a command line, the engine process was
+looked up with `tasklist`, and the report was read from its files, not in a browser window. The questions
+under *Your opinion* were not answered.
+
+Problems found. The first and third were fixed after this run:
+
+- **Result list.** The first columns are a long internal key and the same comment in every row. File name,
+  path and times are off the screen.
+- **HTML report.** Autopsy sorts the 31 columns by name, so path and times are far to the right.
+- **Cancelled run.** Nothing tells the examiner that the results are incomplete.
+- **Temporary copies.** They were written under `%TEMP%`, not in the case folder. The documentation was
+  wrong about this and has been corrected ([LIMITATIONS.md](LIMITATIONS.md)).
+
+#### After the fixes
+
+The version number is still 0.3.0. The new build's ZIP has SHA-256
+`e45b9015ab7533e25e063dda8974121d21aceaa05f3109e2c819eedd648a3442`.
+
+| Check | Setup | Result |
+|---|---|---|
+| All 215 tests | Windows 11, Python 3.12, classes of Autopsy 4.23.1 | 212 passed, 3 skipped |
+| Full ingest of `test.vhd`, twice | Autopsy 4.23.1, Windows, command line | Passed. Path, difference and the two created times are stored first |
+| Demo files: first ingest with the old build, second with the new one, same case | Autopsy 4.23.1, Windows, command line | 10 results after each. None were added twice |
+| Module cancelled at the third of three files | Autopsy's classes with a stand-in case | One message, *Cancelled: results are incomplete* |
+
+**Not checked yet:** how the new columns and the message about a cancelled run look in the Autopsy window.
+Results that are already in a case keep their old column order.
 
 ## Before any claim about real artifacts
 

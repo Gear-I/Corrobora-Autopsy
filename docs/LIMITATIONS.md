@@ -38,7 +38,8 @@
   missing because of it. Other tools may show such records. If the first record is damaged, the whole file is refused.
 - `$MFTMirr`, `$LogFile`, `$UsnJrnl` and shadow copies are not used.
 - The results are attached to the `$MFT` file, not to the file they describe.
-- A temporary copy of the `$MFT` needs free space on the case drive, often 1 GB or more.
+- A temporary copy of the `$MFT` needs free space, often 1 GB or more, on the drive with Autopsy's
+  temporary folder. That can be a different drive from the case.
 
 ## In Autopsy
 
@@ -49,7 +50,14 @@
 - NUL characters in text are shown as `\0`. The raw bytes are unchanged.
 - The times are text attributes, so they do not appear in the timeline.
 - Temporary copies of evidence files exist while the engine runs. They are deleted, not wiped. If
-  Autopsy is killed, `Temp/CorroboraArtifactAnalyzer` in the case folder can still hold one.
+  Autopsy is killed, `CorroboraArtifactAnalyzer` in Autopsy's temporary folder can still hold one.
+- **That folder can be outside the case.** Autopsy decides where it is: **Tools → Options → Application**,
+  *Root Temp Directory*. With *Local temp directory* on Windows it is under `%TEMP%\Autopsy`, normally on
+  the system drive. To keep the copies with the case, choose *Temp folder in case directory* before you
+  open the case.
+- A cancelled run posts *Cancelled: results are incomplete* to the inbox and to the case log. No result in
+  the case says so.
+- Autopsy sorts the columns of its HTML report by name. The plugin cannot put the useful ones first there.
 - Cancelling does not interrupt the check of a finished result. With thousands of results that takes a
   minute or more.
 - Autopsy must be restarted after a plugin update.

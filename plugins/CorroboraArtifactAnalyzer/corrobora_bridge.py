@@ -571,13 +571,24 @@ def counted_as(type_name):
     return "records"
 
 
-def closing_message(found, examined, skipped, counts, cancelled):
+def has_room(size, usable, settings):
+    """Whether a copy of the file and the largest allowed result both fit."""
+    return usable >= size + settings["max_result_bytes"]
+
+
+def closing_message(found, examined, skipped, counts, cancelled, case_drive_full=False):
     """Return (problems, subject, details) for the message at the end of a run."""
     details = ("Files examined: %d. Records added: %d. Records already in the case: %d. "
                "Processing issues added: %d. Processing issues already in the case: %d. "
                "Files not processed: %d. Files skipped at the configured limit: %d."
                % (examined, counts["new records"], counts["old records"],
                   counts["new issues"], counts["old issues"], counts["failed"], skipped))
+    if counts["not recorded"]:
+        details += (" Failures that could not be added to the case: %d."
+                    % counts["not recorded"])
+    if case_drive_full:
+        details += (" The drive with the case is full. The case log can be incomplete too. "
+                    "Free some space, then run the module again.")
     if cancelled:
         return True, "Cancelled: results are incomplete", (
             "The run was cancelled after %d of %d files. The results in the case are incomplete. "

@@ -12,6 +12,7 @@ A real Windows disk had more than 100,000 differences, far more than can be list
 - Script that compares the parser with MFTECmd, name by name.
 - Path, difference and created times are the first columns of the result list. The internal key is last.
 - A cancelled run says in the inbox that its results are incomplete.
+- A full drive is reported as such, and a file is only started if its largest allowed result fits too.
 
 ## 0.2.0 (unreleased)
 

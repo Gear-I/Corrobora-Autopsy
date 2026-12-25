@@ -47,6 +47,13 @@ import corrobora_bridge as bridge
 MODULE_NAME = "Corrobora Artifact Analyzer"
 PLUGIN_DIR = os.path.dirname(os.path.abspath(__file__))
 BUFFER_SIZE = 1024 * 1024
+# A step that fails with less free space than this is reported as a full drive.
+FULL_DRIVE_BYTES = 1024 * 1024
+
+
+def is_full(folder):
+    """Whether the folder's drive is full. Java reports 0 for a drive it cannot reach."""
+    return folder.getTotalSpace() > 0 and folder.getUsableSpace() < FULL_DRIVE_BYTES
 
 
 class Cancelled(Exception):
@@ -129,6 +136,7 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
     def process(self, dataSource, progressBar):
         progressBar.switchToIndeterminate()
         case = Case.getCurrentCaseThrows()
+        self.case_folder = File(case.getCaseDirectory())
         self.blackboard = case.getSleuthkitCase().getBlackboard()
         self.types = {}
 
@@ -140,10 +148,9 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         files = files[:len(files) - skipped]
 
         base = File(case.getTempDirectory(), "CorroboraArtifactAnalyzer")
-        Files.createDirectories(base.toPath())
 
         counts = {"new records": 0, "old records": 0, "new issues": 0, "old issues": 0,
-                  "failed": 0}
+                  "failed": 0, "not recorded": 0}
         progressBar.switchToDeterminate(max(1, len(files)))
         examined = 0
         try:
@@ -174,12 +181,26 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         state = {"sha256": None}
         parser = bridge.parser_for(item.getName())
         try:
-            work = Files.createTempDirectory(
-                base.toPath(), bridge.WORK_PREFIX, jarray.array([], FileAttribute)).toFile()
+            work = None
             try:
+                Files.createDirectories(base.toPath())
+                work = Files.createTempDirectory(
+                    base.toPath(), bridge.WORK_PREFIX, jarray.array([], FileAttribute)).toFile()
                 document = self._run_engine(item, parser, work, state)
+            except Cancelled:
+                raise
+            except (Exception, Throwable) as error:
+                # Checked before the clean-up, which makes room again. A full drive can also cut
+                # off the engine's result, which then is not valid.
+                known = isinstance(error, bridge.BridgeError) and error.code != "result_invalid"
+                if known or not is_full(base.getParentFile()):
+                    raise
+                raise bridge.BridgeError(
+                    "not_enough_space",
+                    "The drive with Autopsy's temporary folder was full when processing failed.")
             finally:
-                self._clean(base, work)
+                if work is not None:
+                    self._clean(base, work)
             results = list(bridge.result_items(document, self._allocation(item)))
             self._import(item, results, counts)
             return
@@ -200,6 +221,7 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         except Cancelled:
             raise
         except (Exception, Throwable) as error:
+            counts["not recorded"] += 1
             self.logger.log(
                 Level.SEVERE, "Object %d: the failure could not be added to the case: %s"
                 % (item.getId(), type(error).__name__))
@@ -253,10 +275,10 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
         if size > self.settings["max_input_bytes"]:
             raise bridge.BridgeError(
                 "input_too_large", "The file is larger than the configured limit.")
-        if size > target.getParentFile().getUsableSpace():
+        if not bridge.has_room(size, target.getParentFile().getUsableSpace(), self.settings):
             raise bridge.BridgeError(
                 "not_enough_space",
-                "Autopsy's temporary folder has no room for a copy of the file.")
+                "Autopsy's temporary folder has no room for a copy of the file and its result.")
         digest = MessageDigest.getInstance("SHA-256")
         buffer = jarray.zeros(BUFFER_SIZE, "b")
         total = 0
@@ -363,8 +385,9 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
     # Reporting --------------------------------------------------------------
 
     def _summarize(self, found, examined, skipped, counts, cancelled):
+        full = counts["not recorded"] > 0 and is_full(self.case_folder)
         problems, subject, details = bridge.closing_message(
-            found, examined, skipped, counts, cancelled)
+            found, examined, skipped, counts, cancelled, full)
         self.logger.log(Level.WARNING if problems else Level.INFO, details)
         kind = IngestMessage.MessageType.WARNING if problems else IngestMessage.MessageType.INFO
         self._message(kind, subject, details)

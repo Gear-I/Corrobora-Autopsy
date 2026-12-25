@@ -104,6 +104,8 @@ class FakeCase(object):
     def getTempDirectory(self):
         return self.folder
 
+    getCaseDirectory = getTempDirectory
+
     def findFiles(self, _source, pattern):
         return [FakeFile(), FakeFile(), FakeFile()] if pattern == "$MFT" else []
 
@@ -165,6 +167,47 @@ class CancelledAfterFailure(Run):
         raise module.bridge.BridgeError("engine_timeout", "Invented failure.")
 
 
+class Failing(Run):
+    """The only file fails at the given step. Its failure is kept here, not in a case."""
+
+    _process_file = module.CorroboraDataSourceModule._process_file.im_func
+
+    def __init__(self, error, recordable=True):
+        Run.__init__(self, 0)
+        self.settings = {"max_files_per_data_source": 1}
+        self.error = error
+        self.recordable = recordable
+        self.recorded = []
+
+    def _run_engine(self, item, parser, work, state):
+        raise self.error
+
+    def _import(self, item, results, counts):
+        if not self.recordable:
+            raise IOException("Invented failure.")
+        self.recorded += [dict(attributes) for _, attributes in results]
+
+
+class UnreachableFolder(object):
+    """Java reports 0 for every size on a drive that cannot be reached."""
+
+    def getTotalSpace(self):
+        return 0
+
+    getUsableSpace = getTotalSpace
+
+
+def recorded_code(error, free_space_limit):
+    """What is recorded for an error, if less free space than the limit counts as full."""
+    real, module.FULL_DRIVE_BYTES = module.FULL_DRIVE_BYTES, free_space_limit
+    try:
+        run = Failing(error)
+        run.process(None, FakeProgress())
+        return run.recorded[0]["CORROBORA_ISSUE_CODE"]
+    finally:
+        module.FULL_DRIVE_BYTES = real
+
+
 folder = tempfile.mkdtemp()
 real_case, module.Case = module.Case, FakeCase(folder)
 try:
@@ -180,6 +223,35 @@ try:
     assert str(run.process(None, FakeProgress())) == "OK"
     assert [message[1] for message in run.messages] == ["Cancelled: results are incomplete"]
     assert "Files not processed: 1." in run.messages[0][2], run.messages
+
+    cut_off = module.bridge.BridgeError("result_invalid", "Invented.")
+    timeout = module.bridge.BridgeError("engine_timeout", "Invented.")
+    always, never = 1 << 62, 0
+    assert recorded_code(IOException("Invented."), always) == "not_enough_space"
+    assert recorded_code(cut_off, always) == "not_enough_space"
+    assert recorded_code(timeout, always) == "engine_timeout"
+    assert recorded_code(IOException("Invented."), never) == "module_error"
+    assert recorded_code(cut_off, never) == "result_invalid"
+
+    for limit, full in ((never, False), (always, True)):
+        real, module.FULL_DRIVE_BYTES = module.FULL_DRIVE_BYTES, limit
+        run = Failing(cut_off, recordable=False)
+        run.process(None, FakeProgress())
+        module.FULL_DRIVE_BYTES = real
+        assert "Failures that could not be added to the case: 1." in run.messages[0][2]
+        assert ("The drive with the case is full." in run.messages[0][2]) == full
+
+    # A file stands where the working folder should be, so it cannot be made.
+    blocked = os.path.join(folder, "blocked")
+    open(blocked, "w").close()
+    module.Case = FakeCase(blocked)
+    run = Failing(None)
+    run.process(None, FakeProgress())
+    assert run.recorded[0]["CORROBORA_ISSUE_CODE"] == "module_error"
+    assert run.messages[0][1] == "Finished with problems", run.messages
+    assert recorded_code(None, always) == "not_enough_space"
+    os.remove(blocked)
+    assert not module.is_full(UnreachableFolder())
 finally:
     module.Case = real_case
     os.rmdir(os.path.join(folder, "CorroboraArtifactAnalyzer"))

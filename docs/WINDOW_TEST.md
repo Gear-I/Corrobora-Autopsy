@@ -28,10 +28,11 @@ Do not double-click `test.vhd` in Windows: that mounts it and can change it. Its
 before and after the test:
 
 ```powershell
-Get-FileHash C:\ntfs-test3\test.vhd -Algorithm SHA256
+Get-FileHash C:\ntfs-test\test.vhd -Algorithm SHA256
 ```
 
-Expected for the developer's disk: `3625d66f127e5e6dceb964182ee4161fbfc2fa3dc99a6bfe6f5171f057e9e16f`.
+That is the path if you made the disk as described [below](#make-the-test-files). Its first hash is also in
+`actions.json`, next to the disk. Expected for the developer's disk: `3625d66f127e5e6dceb964182ee4161fbfc2fa3dc99a6bfe6f5171f057e9e16f`.
 Another disk made with the script has other hashes, times and offsets. The number of results in part C can
 differ too, if 7-Zip or Git is not installed. Compare the times with *istat* as in C7, and write down what you
 get.

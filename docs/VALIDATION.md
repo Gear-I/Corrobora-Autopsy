@@ -392,13 +392,20 @@ After every run no working folder was left, and the demo files had not changed. 
 integrity check found no damage in the three cases.
 
 Two earlier builds of the same day gave the same numbers. With a full case drive, the closing message was
-missing from Autopsy's case log in two of three runs, one of them with this build. In the third, with the
-build before this one, the log had it: 7 failures not stored, and the drive full. For this build, only a
-test with a stand-in case covers that message. All 216 tests ran on Windows 11 with the classes of Autopsy 4.23.1: 213 passed,
-3 skipped.
+missing from Autopsy's case log in two of three command-line runs, one of them with this build.
 
-**Not checked:** how these messages look in the Autopsy window, other file systems, network drives, Linux,
-and real data.
+The full case drive was also tried with this build in the Autopsy window, under automated control:
+
+- The inbox said *Finished with problems*: 4 records added, 7 files not processed, 7 failures that could
+  not be added to the case, and the drive with the case full.
+- Autopsy itself showed 15 errors. Those visible without scrolling were about database transactions and
+  did not mention the full drive.
+- After space was freed, a second run in the same window added 28 records and found 4, together 32.
+
+All 216 tests ran on Windows 11 with the classes of Autopsy 4.23.1: 213 passed, 3 skipped.
+
+**Not checked:** the `not_enough_space` issues in the Autopsy window, other file systems, network drives,
+Linux, and real data.
 
 ## Before any claim about real artifacts
 

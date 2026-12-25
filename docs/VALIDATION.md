@@ -357,18 +357,23 @@ Problems found. The first and third were fixed after this run:
 
 #### After the fixes
 
-The version number is still 0.3.0. The new build's ZIP has SHA-256
-`e45b9015ab7533e25e063dda8974121d21aceaa05f3109e2c819eedd648a3442`.
+The version number is still 0.3.0. There were two builds, told apart by the SHA-256 of their ZIP:
 
-| Check | Setup | Result |
+- **Build 1:** `e45b9015ab7533e25e063dda8974121d21aceaa05f3109e2c819eedd648a3442`
+- **Build 2:** `a456989cd74e9ba604a4cf4f20b06ffdfb45a24b5782ffcf1a3821e8d6b6247b`. It only adds a correction
+  for a run that is cancelled right after its last file failed. Build 1 called such a run finished.
+
+| Check | Build and setup | Result |
 |---|---|---|
-| All 215 tests | Windows 11, Python 3.12, classes of Autopsy 4.23.1 | 212 passed, 3 skipped |
-| Full ingest of `test.vhd`, twice | Autopsy 4.23.1, Windows, command line | Passed. Path, difference and the two created times are stored first |
-| Demo files: first ingest with the old build, second with the new one, same case | Autopsy 4.23.1, Windows, command line | 10 results after each. None were added twice |
-| Module cancelled at the third of three files | Autopsy's classes with a stand-in case | One message, *Cancelled: results are incomplete* |
+| All 215 tests | Build 2. Windows 11, Python 3.12, classes of Autopsy 4.23.1 | 212 passed, 3 skipped |
+| Full ingest of `test.vhd`, twice | Builds 1 and 2. Autopsy 4.23.1, Windows, command line | Passed. Path, difference and the two created times are stored first |
+| Demo files: first ingest with the old build, second with the new one, same case | Build 1. Autopsy 4.23.1, Windows, command line | 10 results after each. None were added twice |
+| Module cancelled at the third of three files, and right after its only file failed | Build 2. Autopsy's classes with a stand-in case | One message each, *Cancelled: results are incomplete* |
+| Columns for `test.vhd` in a new case | Build 1. Autopsy window, automated control | Path, difference and SI created time are visible without scrolling |
+| Run on 120 files cancelled with *Cancel current ingest module only* | Build 1. Autopsy window, automated control | 44 files done, 176 records. The inbox says *Cancelled: results are incomplete*, with these numbers |
 
-**Not checked yet:** how the new columns and the message about a cancelled run look in the Autopsy window.
-Results that are already in a case keep their old column order.
+**Not checked:** build 2 in the Autopsy window, and either build on real data. No examiner has judged the
+columns yet. Results that are already in a case keep their old column order.
 
 ## Before any claim about real artifacts
 

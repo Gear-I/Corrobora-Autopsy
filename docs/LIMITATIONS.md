@@ -48,6 +48,8 @@
 - Duplicate detection compares with the artifacts already in the case. Two ingest jobs running on
   the same file at the same moment could both add a record.
 - NUL characters in text are shown as `\0`. The raw bytes are unchanged.
+- Autopsy's result list shows an emoji as code, for example `\ud83d\udd0d`. The text stored in the case is
+  correct.
 - The times are text attributes, so they do not appear in the timeline.
 - Temporary copies of evidence files exist while the engine runs. They are deleted, not wiped. If
   Autopsy is killed, `CorroboraArtifactAnalyzer` in Autopsy's temporary folder can still hold one.

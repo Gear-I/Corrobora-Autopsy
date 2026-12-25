@@ -35,7 +35,7 @@ Another disk made with the script has other hashes, times and offsets.
 source name**, and choose the type and file given. At **Configure Ingest**, click **Deselect All** and tick only
 **Corrobora Artifact Analyzer**.
 
-After you create a case, Autopsy opens this window by itself.
+After you create a case, Autopsy may open this window by itself.
 
 Check the path before you click **Next**. Autopsy may fill in the folder of the last disk image you opened,
 which can be real evidence.

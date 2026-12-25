@@ -115,6 +115,9 @@ class FakeFile(object):
     def getName(self):
         return "$MFT"
 
+    def getId(self):
+        return 1
+
 
 class FakeProgress(object):
     def switchToIndeterminate(self):
@@ -148,6 +151,20 @@ class Run(module.CorroboraDataSourceModule):
         self.messages.append((str(kind), subject, details))
 
 
+class CancelledAfterFailure(Run):
+    """The only file fails, and the run is cancelled before the failure is in the case."""
+
+    _process_file = module.CorroboraDataSourceModule._process_file.im_func
+
+    def __init__(self):
+        Run.__init__(self, 0)
+        self.settings = {"max_files_per_data_source": 1}
+
+    def _run_engine(self, item, parser, work, state):
+        self.context = Context(-1)
+        raise module.bridge.BridgeError("engine_timeout", "Invented failure.")
+
+
 folder = tempfile.mkdtemp()
 real_case, module.Case = module.Case, FakeCase(folder)
 try:
@@ -159,6 +176,10 @@ try:
         assert len(run.messages) == 1, run.messages
         assert run.messages[0][:2] == (kind, subject), run.messages
         assert text in run.messages[0][2], run.messages
+    run = CancelledAfterFailure()
+    assert str(run.process(None, FakeProgress())) == "OK"
+    assert [message[1] for message in run.messages] == ["Cancelled: results are incomplete"]
+    assert "Files not processed: 1." in run.messages[0][2], run.messages
 finally:
     module.Case = real_case
     os.rmdir(os.path.join(folder, "CorroboraArtifactAnalyzer"))

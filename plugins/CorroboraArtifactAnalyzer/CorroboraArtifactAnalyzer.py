@@ -197,6 +197,8 @@ class CorroboraDataSourceModule(DataSourceIngestModule):
             failure = bridge.issue_attributes(
                 parser, code, message, "error", state["sha256"])
             self._import(item, [(bridge.ISSUE_TYPE, failure)], counts)
+        except Cancelled:
+            raise
         except (Exception, Throwable) as error:
             self.logger.log(
                 Level.SEVERE, "Object %d: the failure could not be added to the case: %s"

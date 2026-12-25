@@ -39,7 +39,8 @@
 - `$MFTMirr`, `$LogFile`, `$UsnJrnl` and shadow copies are not used.
 - The results are attached to the `$MFT` file, not to the file they describe.
 - A temporary copy of the `$MFT` needs free space, often 1 GB or more, on the drive with Autopsy's
-  temporary folder. That can be a different drive from the case.
+  temporary folder. That can be a different drive from the case. Room for the largest allowed result
+  (`max_result_bytes`, 128 MiB by default) is needed too, or the file is reported as `not_enough_space`.
 
 ## In Autopsy
 
@@ -47,6 +48,9 @@
   completes them without duplicates.
 - Duplicate detection compares with the artifacts already in the case. Two ingest jobs running on
   the same file at the same moment could both add a record.
+- If the drive with the case fills up, failures cannot be stored in the case, and Autopsy's case log can
+  be cut off. Only the message in the inbox then says so. Free some space and run the module again.
+- A processing issue stays in the case after a later run has processed the file.
 - NUL characters in text are shown as `\0`. The raw bytes are unchanged.
 - Autopsy's result list shows an emoji as code, for example `\ud83d\udd0d`. The text stored in the case is
   correct.

@@ -375,6 +375,29 @@ The version number is still 0.3.0. There were two builds, told apart by the SHA-
 **Not checked:** build 2 in the Autopsy window, and either build on real data. No examiner has judged the
 columns yet. Results that are already in a case keep their old column order.
 
+### Low disk space, 24 December 2026
+
+Plugin v0.3.0, ZIP SHA-256 `5211a9ca22c27f48e00efc7ef2eddd2aa3362bdde125109aea86e1e809f85bd3`. Autopsy
+4.23.1 on Windows 11, command line, with eight copies of the demo file (32 records). The small drive was a
+128 MB NTFS disk, made with `make_windows_ntfs_test.ps1 -EmptyDrive`. A script filled it during the run
+and kept it full.
+
+| Situation | Result | Second run, with free space |
+|---|---|---|
+| Temporary drive has room for the copy, but not for the largest allowed result | 8 issues, `not_enough_space` | Not done |
+| Temporary drive fills up when the first file starts. `max_result_bytes` was lowered to 1 MiB so that the run starts | 8 issues, `not_enough_space` | All 32 records added. The 8 issues stay in the case |
+| Drive with the case fills up after the first results. Same setting | 4 records. 7 files not processed, and their failures could not be stored. The closing message says so and that the drive is full | 28 records added and 4 found, together 32 |
+
+After every run no working folder was left, and the demo files had not changed. At the end, SQLite's
+integrity check found no damage in the three cases.
+
+On the full case drive, Autopsy's case log did not contain the closing message. It was read from Autopsy's
+console output. All 216 tests ran on Windows 11 with the classes of Autopsy 4.23.1: 213 passed,
+3 skipped.
+
+**Not checked:** how these messages look in the Autopsy window, other file systems, network drives, Linux,
+and real data.
+
 ## Before any claim about real artifacts
 
 A parser for a real artifact needs its own validation: documented structures, controlled data with

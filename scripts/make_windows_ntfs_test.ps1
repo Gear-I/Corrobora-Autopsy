@@ -26,10 +26,15 @@ Then run, without administrator rights:
 
 -Practice does the same actions in OutFolder itself. It needs no administrator
 rights and makes no disk, so it only shows that the actions run.
+
+-EmptyDrive only makes the disk and leaves it attached and empty, for tests that
+need a drive with little space. The script prints how to detach it. Windows also
+detaches it at the next restart.
 #>
 param(
     [Parameter(Mandatory = $true)][string]$OutFolder,
-    [switch]$Practice
+    [switch]$Practice,
+    [switch]$EmptyDrive
 )
 
 Set-StrictMode -Version 2.0
@@ -370,6 +375,7 @@ function New-TestDisk([string]$Vhd) {
     "$($letter):\"
 }
 
+if ($Practice -and $EmptyDrive) { throw 'Use -Practice or -EmptyDrive, not both.' }
 if (-not $Practice) {
     $me = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
     if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
@@ -391,6 +397,12 @@ try {
     else {
         Write-Host 'Creating the test disk...'
         $Root = New-TestDisk $vhd
+    }
+    if ($EmptyDrive) {
+        $script:Attached = $false   # leave it attached
+        Write-Host "Finished. The empty drive is $Root"
+        Write-Host "To detach it, as administrator: Dismount-DiskImage -ImagePath '$vhd'"
+        return
     }
     Write-Host "Doing the file actions in $Root (about one minute)..."
     Invoke-AllCases

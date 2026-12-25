@@ -383,7 +383,8 @@ def test_keys_are_those_of_cases_made_before_the_columns_moved(mft_document, exc
 
 
 def test_closing_message_says_when_results_are_incomplete():
-    counts = {"new records": 8, "old records": 0, "new issues": 0, "old issues": 0, "failed": 0}
+    counts = dict.fromkeys(("old records", "new issues", "old issues", "failed", "not recorded"), 0)
+    counts["new records"] = 8
     problems, subject, details = bridge.closing_message(120, 2, 0, counts, True)
     assert problems and subject == "Cancelled: results are incomplete"
     assert "after 2 of 120 files" in details and "Records added: 8." in details
@@ -392,6 +393,18 @@ def test_closing_message_says_when_results_are_incomplete():
         found = bridge.closing_message(2, 2, 0, {**counts, problem: 1}, False)
         assert found[:2] == (True, "Finished with problems")
     assert bridge.closing_message(2, 2, 1, counts, False)[0]
+    assert "could not be added" not in details
+    lost = bridge.closing_message(2, 2, 0, {**counts, "failed": 1, "not recorded": 1}, False)
+    assert lost[0] and "Failures that could not be added to the case: 1." in lost[2]
+    assert "drive" not in lost[2]
+    full = bridge.closing_message(2, 2, 0, {**counts, "failed": 1, "not recorded": 1}, False, True)
+    assert "The drive with the case is full." in full[2]
+
+
+def test_room_is_needed_for_the_copy_and_the_result():
+    settings = {"max_result_bytes": 100}
+    assert bridge.has_room(50, 150, settings)
+    assert not bridge.has_room(50, 149, settings)
 
 
 def test_repeated_runs_are_counted_like_the_first(mft_document):

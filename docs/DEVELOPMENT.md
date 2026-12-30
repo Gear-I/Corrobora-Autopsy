@@ -55,6 +55,8 @@ corrobora-engine validate <result.json>
 1. Get the artifact approved and write down where its structure is documented.
 2. Subclass `ArtifactParser` and add it to `PARSERS`.
 3. Give every value provenance. Report every problem as an issue.
-4. Write a fixture builder that does not share code with the parser.
-5. Test truncation, damage, limits and provenance against the source bytes.
+4. Test it on a public test image, named by link and SHA-256, and compare with a tool that does not
+   share code with the parser. The test-data rules are in [CLAUDE.md](../CLAUDE.md).
+5. Test provenance against the source bytes, and truncation, damage and limits where an image contains
+   them. Say in the pull request what could not be tested.
 6. The plugin currently handles one parser and one file pattern. Extend `corrobora_bridge.py`.

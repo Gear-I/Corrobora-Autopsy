@@ -15,7 +15,10 @@ Development rules for Corrobora for Autopsy. They apply to every change, however
 ## Evidence
 
 - Evidence is read-only. Hash it before use. Report every mismatch, skip and failure.
-- Never commit or paste real case data. Tests use synthetic data only.
+- Never commit or paste real case data.
+- New tests use public test images only, not synthetic data. Name the image by link and SHA-256, and
+  check the hash before use. Never commit the image or its contents. A test whose image is missing is
+  reported as skipped. The synthetic tests that already exist stay.
 - `Corrobora-Plugin-Tests/` is a local Autopsy case. Do not touch or commit it.
 - Everything runs offline: no telemetry, cloud services or downloads at run time.
 

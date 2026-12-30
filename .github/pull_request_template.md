@@ -3,7 +3,8 @@
 ## Validation
 
 - [ ] Code review / static analysis
-- [ ] Tests on synthetic data
+- [ ] Existing automated tests (synthetic data)
+- [ ] Tests on a public test image (name, SHA-256 and where it was run: )
 - [ ] Run inside Autopsy (version and platform: )
 - [ ] Run on real data by an examiner
 

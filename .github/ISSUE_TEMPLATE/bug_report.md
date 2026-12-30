@@ -12,6 +12,6 @@ about: Something does not work or gives a wrong result
 
 **What happened, and what did you expect?**
 
-**Steps to reproduce, with synthetic data if possible**
+**Steps to reproduce, with a public test image if possible (name it)**
 
 **Issue code** (from the "Corrobora Processing Issue" artifact, if there is one)
